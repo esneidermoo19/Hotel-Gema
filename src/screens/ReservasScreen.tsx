@@ -1,397 +1,99 @@
-import React, { useState } from 'react';
-import { Reservation, ScreenId, UserProfile } from '../types';
+import { Download } from 'lucide-react';
+import { useState } from 'react';
+import { Choices, Empty, PageHeader, RoomTag, StatusPill, statusLabel } from '../components/ui';
+import { useHotel } from '../lib/context';
+import { money, normalize, plural, shortDate } from '../lib/format';
+import { isActive, toCsv } from '../lib/hotel';
+import type { Reservation, ReservationStatus } from '../types';
 
-interface ReservasScreenProps {
-  reservations: Reservation[];
-  currentUser?: UserProfile;
-  onOpenNewBooking: () => void;
-  onNavigate: (screen: ScreenId) => void;
-  onUpdateStatus: (id: string, newStatus: Reservation['status']) => void;
-  onApplyCourtesyDiscount?: (id: string, discountPercent: number) => void;
-}
+type Filter = 'activas' | ReservationStatus;
+const FILTERS: { value: Filter; label: string }[] = [
+  { value: 'activas', label: 'Activas' },
+  { value: 'pendiente', label: 'Pendientes' },
+  { value: 'confirmada', label: 'Confirmadas' },
+  { value: 'en_casa', label: 'Alojados' },
+  { value: 'finalizada', label: 'Finalizadas' },
+  { value: 'cancelada', label: 'Canceladas' },
+];
 
-export const ReservasScreen: React.FC<ReservasScreenProps> = ({
-  reservations,
-  currentUser,
-  onOpenNewBooking,
-  onUpdateStatus,
-  onApplyCourtesyDiscount,
-}) => {
-  const isAdmin = currentUser?.role === 'admin';
-  const [statusFilter, setStatusFilter] = useState<'Todas' | Reservation['status']>('Todas');
-  const [originFilter, setOriginFilter] = useState<'Todos' | string>('Todos');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedRes, setSelectedRes] = useState<Reservation | null>(null);
+export function ReservasScreen() {
+  const { data, openReservation, newReservation } = useHotel();
+  const [filter, setFilter] = useState<Filter>('activas');
+  const [query, setQuery] = useState('');
+  const q = normalize(query.trim());
 
-  const filteredReservations = reservations.filter((res) => {
-    if (statusFilter !== 'Todas' && res.status !== statusFilter) return false;
-    if (originFilter !== 'Todos' && res.origin !== originFilter) return false;
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      return (
-        res.code.toLowerCase().includes(q) ||
-        res.guestName.toLowerCase().includes(q) ||
-        res.roomNumber.toLowerCase().includes(q)
-      );
-    }
-    return true;
-  });
-
-  const getStatusBadge = (status: Reservation['status']) => {
-    switch (status) {
-      case 'In-House':
-        return 'bg-blue-100 text-blue-700 border-blue-200';
-      case 'Confirmada':
-        return 'bg-emerald-100 text-emerald-700 border-emerald-200';
-      case 'Pendiente':
-        return 'bg-amber-100 text-amber-700 border-amber-200';
-      case 'Cancelada':
-        return 'bg-rose-100 text-rose-700 border-rose-200';
-      default:
-        return 'bg-slate-100 text-slate-700 border-slate-200';
-    }
-  };
-
-  const counts = {
-    Todas: reservations.length,
-    'In-House': reservations.filter((r) => r.status === 'In-House').length,
-    Confirmada: reservations.filter((r) => r.status === 'Confirmada').length,
-    Pendiente: reservations.filter((r) => r.status === 'Pendiente').length,
-    Cancelada: reservations.filter((r) => r.status === 'Cancelada').length,
-  };
+  // Al buscar se mira en todas: quien busca un nombre no sabe en qué estado está.
+  const list = data.reservations.filter((r) =>
+    q ? normalize(`${r.guest_name} ${r.code} ${r.room_number}`).includes(q) : filter === 'activas' ? isActive(r) : r.status === filter
+  );
+  if (!q && (filter === 'finalizada' || filter === 'cancelada')) list.reverse();
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
-
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <span>Listado de Reservas</span>
-            <span className="text-xs bg-blue-50 text-[#004ac6] font-semibold px-2.5 py-1 rounded-full border border-blue-200">
-              {reservations.length} Totales
-            </span>
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">Control de ingresos, salidas y canales de distribución</p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => alert("Generando reporte exportable de reservas en formato CSV/Excel...")}
-            className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition flex items-center gap-1.5 shadow-2xs"
-          >
-            <span className="material-symbols-outlined text-sm">download</span>
-            <span>Exportar CSV</span>
-          </button>
-          <button
-            onClick={onOpenNewBooking}
-            className="px-4 py-2 rounded-xl bg-[#004ac6] hover:bg-[#2563eb] text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5"
-          >
-            <span className="material-symbols-outlined text-sm">add</span>
-            <span>+ Nueva Reserva</span>
-          </button>
-        </div>
+    <>
+      <PageHeader title="Reservas" subtitle={plural(list.length, 'reserva', 'reservas')}>
+        <button className="btn btn-plain" disabled={!list.length} onClick={() => download(list, data.today)}>
+          <Download size={18} aria-hidden /> Descargar lista
+        </button>
+      </PageHeader>
+      <div className="mb-4 space-y-3">
+        <input
+          className="input max-w-md" type="search" aria-label="Buscar reservas" placeholder="Buscar por huésped, código o habitación"
+          value={query} onChange={(e) => setQuery(e.target.value)}
+        />
+        {!q && <Choices label="Estado" value={filter} onChange={setFilter} options={FILTERS} />}
       </div>
 
-      <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs space-y-4">
-
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-
-          <div className="relative w-full lg:w-80">
-            <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-lg">
-              search
-            </span>
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar por huésped, código o habitación..."
-              className="w-full pl-10 pr-4 py-2 bg-[#f8fafc] border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#004ac6] focus:bg-white transition"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(['Todas', 'In-House', 'Confirmada', 'Pendiente', 'Cancelada'] as const).map((st) => (
-              <button
-                key={st}
-                onClick={() => setStatusFilter(st)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 ${
-                  statusFilter === st
-                    ? 'bg-[#004ac6] text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                <span>{st}</span>
-                <span
-                  className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                    statusFilter === st ? 'bg-white/20 text-white' : 'bg-white text-slate-700'
-                  }`}
-                >
-                  {counts[st]}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 text-xs">
-          <div className="flex items-center gap-2">
-            <span className="text-slate-500 font-medium">Canal de origen:</span>
-            <div className="flex flex-wrap gap-1">
-              {['Todos', 'Web Directa', 'Booking.com', 'Expedia', 'Directo'].map((ch) => (
+      <div className="panel overflow-hidden">
+        {list.length === 0 ? (
+          <Empty>
+            {q ? `Nada coincide con “${query.trim()}”.` : 'No hay reservas en este estado.'}{' '}
+            <button className="btn-link" onClick={() => newReservation()}>Crear una reserva</button>
+          </Empty>
+        ) : (
+          <ul className="divide-y divide-line">
+            {list.map((r) => (
+              <li key={r.id}>
                 <button
-                  key={ch}
-                  onClick={() => setOriginFilter(ch)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition ${
-                    originFilter === ch
-                      ? 'bg-blue-100 text-[#004ac6] font-bold border border-blue-200'
-                      : 'text-slate-600 hover:bg-slate-100'
-                  }`}
+                  onClick={() => openReservation(r.id)}
+                  className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-3 text-left hover:bg-ground md:grid-cols-[auto_1.6fr_1.2fr_1fr_120px_120px]"
                 >
-                  {ch}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {(statusFilter !== 'Todas' || originFilter !== 'Todos' || searchQuery) && (
-            <button
-              onClick={() => {
-                setStatusFilter('Todas');
-                setOriginFilter('Todos');
-                setSearchQuery('');
-              }}
-              className="text-xs text-rose-600 hover:underline font-semibold flex items-center gap-1"
-            >
-              <span className="material-symbols-outlined text-sm">restart_alt</span>
-              Limpiar filtros
-            </button>
-          )}
-        </div>
-      </div>
-
-      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left border-collapse">
-            <thead className="bg-slate-50/90 text-slate-600 font-semibold border-b border-slate-200">
-              <tr>
-                <th className="p-4">CÓDIGO</th>
-                <th className="p-4">HUÉSPED</th>
-                <th className="p-4">HABITACIÓN</th>
-                <th className="p-4">FECHAS</th>
-                <th className="p-4">ESTADO</th>
-                <th className="p-4">ORIGEN</th>
-                <th className="p-4">TOTAL</th>
-                <th className="p-4 text-right">ACCIONES</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredReservations.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="p-8 text-center text-slate-400">
-                    No se encontraron reservas con los filtros seleccionados.
-                  </td>
-                </tr>
-              ) : (
-                filteredReservations.map((res) => (
-                  <tr key={res.id} className="hover:bg-slate-50/70 transition">
-                    <td className="p-4 font-bold font-data-mono text-[#004ac6]">{res.code}</td>
-                    <td className="p-4">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-full bg-blue-100 text-[#004ac6] font-bold flex items-center justify-center text-xs shrink-0">
-                          {res.guestInitials}
-                        </div>
-                        <div>
-                          <p className="font-bold text-slate-900">{res.guestName}</p>
-                          <p className="text-[10px] text-slate-400">
-                            {res.adults} adultos {res.children > 0 ? `• ${res.children} niños` : ''}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="p-4">
-                      <p className="font-semibold text-slate-800">
-                        {res.roomNumber === '-' || res.roomNumber.includes('Asignando') ? (
-                          <span className="text-amber-600 italic font-medium">{res.roomNumber}</span>
-                        ) : (
-                          `Hab ${res.roomNumber}`
-                        )}
-                      </p>
-                      <p className="text-[10px] text-slate-400">{res.roomType}</p>
-                    </td>
-                    <td className="p-4">
-                      <p className="font-semibold text-slate-800">{res.checkIn} → {res.checkOut}</p>
-                      <p className="text-[10px] text-slate-400">Estadía regular</p>
-                    </td>
-                    <td className="p-4">
-                      <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${getStatusBadge(res.status)}`}>
-                        {res.status}
-                      </span>
-                    </td>
-                    <td className="p-4 text-slate-600 font-medium">{res.origin}</td>
-                    <td className="p-4 font-data-mono font-bold text-slate-900">
-                      ${res.total.toLocaleString('es-ES', { minimumFractionDigits: 2 })}
-                    </td>
-                    <td className="p-4 text-right">
-                      <button
-                        onClick={() => setSelectedRes(res)}
-                        className="px-3 py-1 bg-slate-100 hover:bg-blue-50 hover:text-[#004ac6] rounded-lg text-slate-700 font-semibold transition"
-                      >
-                        Gestionar
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {selectedRes && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div>
-                <span className="text-xs font-bold text-[#004ac6] font-data-mono">{selectedRes.code}</span>
-                <h3 className="text-base font-bold text-slate-900">{selectedRes.guestName}</h3>
-              </div>
-              <button onClick={() => setSelectedRes(null)} className="text-slate-400 hover:text-slate-600">
-                <span className="material-symbols-outlined text-lg">close</span>
-              </button>
-            </div>
-
-            <div className="my-4 space-y-3 text-xs">
-              <div className="bg-slate-50 p-3 rounded-xl space-y-1.5">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Habitación:</span>
-                  <span className="font-bold text-slate-800">{selectedRes.roomNumber} ({selectedRes.roomType})</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Estadía:</span>
-                  <span className="font-semibold text-slate-800">{selectedRes.checkIn} al {selectedRes.checkOut}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Origen de reserva:</span>
-                  <span className="font-semibold text-slate-800">{selectedRes.origin}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Total reservado:</span>
-                  <span className="font-bold text-slate-900 font-data-mono">${selectedRes.total.toFixed(2)}</span>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">Cambiar Estado de Reserva</label>
-                <div className="grid grid-cols-2 gap-2">
-                  {(['In-House', 'Confirmada', 'Pendiente', 'Cancelada'] as const).map((st) => (
-                    <button
-                      key={st}
-                      onClick={() => {
-                        onUpdateStatus(selectedRes.id, st);
-                        setSelectedRes({ ...selectedRes, status: st });
-                      }}
-                      className={`py-2 px-3 rounded-xl font-bold text-xs border transition ${
-                        selectedRes.status === st
-                          ? 'bg-[#004ac6] text-white border-blue-600 shadow-xs'
-                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                      }`}
-                    >
-                      {st}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="pt-2 border-t border-slate-100">
-                <div className="flex items-center justify-between mb-1.5">
-                  <div className="flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-sm text-amber-600">
-                      verified_user
-                    </span>
-                    <label className="text-xs font-bold text-slate-800">
-                      Privilegio Gerencial: Tarifas & Cortesías
-                    </label>
-                  </div>
-                  <span
-                    className={`text-[9px] font-black px-1.5 py-0.5 rounded uppercase ${
-                      isAdmin
-                        ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                        : 'bg-slate-100 text-slate-500'
-                    }`}
-                  >
-                    {isAdmin ? 'Autorizado' : 'Bloqueado'}
+                  <RoomTag number={r.room_number} />
+                  <span className="min-w-0">
+                    <span className="block truncate font-semibold">{r.guest_name}</span>
+                    <span className="text-sm text-muted">{r.code}<span className="md:hidden">, {shortDate(r.check_in)} a {shortDate(r.check_out)}</span></span>
                   </span>
-                </div>
-
-                {isAdmin ? (
-                  <div className="bg-amber-50/60 border border-amber-200 rounded-xl p-2.5 space-y-2">
-                    <p className="text-[11px] text-amber-900 font-medium">
-                      Como Administrador, puedes autorizar cortesías VIP inmediatas o exonerar tarifas:
-                    </p>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (onApplyCourtesyDiscount) {
-                            onApplyCourtesyDiscount(selectedRes.id, 100);
-                            setSelectedRes({ ...selectedRes, total: 0 });
-                          }
-                        }}
-                        className="py-1.5 px-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[10px] font-bold shadow-xs transition"
-                        title="Aplicar 100% descuento de cortesía gerencial"
-                      >
-                        Cortesía 100% Free
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (onApplyCourtesyDiscount) {
-                            onApplyCourtesyDiscount(selectedRes.id, 50);
-                            setSelectedRes({ ...selectedRes, total: selectedRes.total * 0.5 });
-                          }
-                        }}
-                        className="py-1.5 px-2 bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-lg text-[10px] font-bold transition"
-                        title="Aplicar 50% de descuento gerencial"
-                      >
-                        50% Gerencial
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (onApplyCourtesyDiscount) {
-                            onApplyCourtesyDiscount(selectedRes.id, 25);
-                            setSelectedRes({ ...selectedRes, total: selectedRes.total * 0.75 });
-                          }
-                        }}
-                        className="py-1.5 px-2 bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-lg text-[10px] font-bold transition"
-                        title="Aplicar 25% descuento corporativo"
-                      >
-                        25% Corporativo
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex items-center gap-2">
-                    <span className="material-symbols-outlined text-slate-400 text-base">lock</span>
-                    <p className="text-[10px] text-slate-500">
-                      La aplicación de tarifas de cortesía y descuentos directos mayores al 10% requiere el perfil de <strong className="text-slate-700">Administrador</strong>.
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 pt-3 border-t border-slate-100">
-              <button
-                onClick={() => setSelectedRes(null)}
-                className="w-full py-2.5 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl"
-              >
-                Cerrar Ventana
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+                  <span className="hidden md:block">{shortDate(r.check_in)} a {shortDate(r.check_out)}</span>
+                  <span className="hidden text-muted md:block">{r.origin}</span>
+                  <span className="hidden md:block"><StatusPill status={r.status} /></span>
+                  <span className="text-right">
+                    <span className="block font-semibold tabular-nums">{money(r.total)}</span>
+                    <span className="hidden text-sm text-muted md:block">{r.balance > 0 && isActive(r) ? `Debe ${money(r.balance)}` : ''}</span>
+                    <span className="md:hidden"><StatusPill status={r.status} /></span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </>
   );
-};
+}
+
+function download(list: Reservation[], today: string) {
+  const csv = toCsv([
+    ['Código', 'Huésped', 'Habitación', 'Llegada', 'Salida', 'Estado', 'Canal', 'Total', 'Pagado', 'Saldo'],
+    ...list.map((r) => [
+      r.code, r.guest_name, r.room_number, r.check_in, r.check_out, statusLabel(r.status), r.origin,
+      // Coma decimal: es lo que espera Excel en español.
+      ...[r.total, r.paid, r.balance].map((n) => n.toFixed(2).replace('.', ',')),
+    ]),
+  ]);
+  // El BOM hace que Excel lea bien las tildes.
+  const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `reservas-${today}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

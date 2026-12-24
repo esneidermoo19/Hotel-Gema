@@ -1,177 +1,244 @@
-import { Router, type Request, type Response } from 'express';
-import { supabaseAdmin } from '../supabaseAdmin';
-import { requireAuth, requireAdmin } from '../middleware/requireAuth';
+import { Router } from 'express';
+import { z } from 'zod';
+import type { User } from '@supabase/supabase-js';
+import { audit } from '../lib/audit';
+import { dbError, HttpError, parse, route } from '../lib/http';
+import { nameOf, roleOf } from '../lib/roles';
+import { supabaseAdmin } from '../lib/supabase';
+import { requireAdmin, requireAuth } from '../middleware/requireAuth';
 
 export const adminRouter = Router();
-
 adminRouter.use(requireAuth, requireAdmin);
 
-adminRouter.get('/users', async (_req: Request, res: Response): Promise<void> => {
-  const { data, error } = await supabaseAdmin.auth.admin.listUsers({
-    page: 1,
-    perPage: 100,
-  });
+const uuid = z.uuid('Identificador inválido.');
+const password = z.string().min(8, 'La contraseña debe tener al menos 8 caracteres.');
+const role = z.enum(['admin', 'receptionist'], 'Elige un rol.');
+const text = (message: string) => z.string(message).trim().min(1, message).max(120, 'Texto demasiado largo.');
+const money = z.number('Escribe un importe válido.').min(0, 'El importe no puede ser negativo.').max(1e9, 'Importe demasiado alto.');
 
-  if (error) {
-    res.status(500).json({ error: `Error al obtener usuarios: ${error.message}` });
-    return;
-  }
-
-  const adminEmail = (process.env.VITE_ADMIN_EMAIL ?? '').toLowerCase();
-
-  const users = data.users.map((u) => ({
-    id: u.id,
-    email: u.email,
-    role: u.email?.toLowerCase() === adminEmail ? 'admin' : 'receptionist',
-    created_at: u.created_at,
-    last_sign_in_at: u.last_sign_in_at,
-    email_confirmed: !!u.email_confirmed_at,
-    app_metadata: u.app_metadata,
-  }));
-
-  res.json({ users, total: users.length });
+const publicUser = (u: User) => ({
+  id: u.id,
+  email: u.email ?? '',
+  name: nameOf(u),
+  role: roleOf(u),
+  last_sign_in_at: u.last_sign_in_at ?? null,
 });
 
-adminRouter.post('/users/create', async (req: Request, res: Response): Promise<void> => {
-  const { email, password, role, name } = req.body as {
-    email?: string;
-    password?: string;
-    role?: 'admin' | 'receptionist';
-    name?: string;
-  };
-
-  if (!email || !password) {
-    res.status(400).json({ error: 'El correo y la contraseña son obligatorios.' });
-    return;
+function authError(error: { code?: string; status?: number; message: string }): HttpError {
+  if (error.code === 'email_exists') return new HttpError(409, 'Ya existe una cuenta con ese correo.');
+  if (error.code === 'user_not_found') return new HttpError(404, 'Ese usuario ya no existe.');
+  if (error.code === 'weak_password') return new HttpError(400, 'La contraseña es demasiado débil.');
+  if (error.code === 'same_password') return new HttpError(400, 'La contraseña nueva es igual a la anterior.');
+  if (error.code === 'email_address_invalid' || error.code === 'validation_failed') {
+    return new HttpError(400, 'El correo no es válido.');
   }
+  console.error('[Hotel Gema] Error de Supabase Auth:', error.code, error.message);
+  return new HttpError(502, 'Supabase no pudo completar la operación.');
+}
 
-  if (!role || !['admin', 'receptionist'].includes(role)) {
-    res.status(400).json({
-      error: 'El campo "role" es obligatorio y debe ser "admin" o "receptionist".',
-    });
-    return;
-  }
-
-  if (password.length < 8) {
-    res.status(400).json({
-      error: 'La contraseña debe tener al menos 8 caracteres.',
-    });
-    return;
-  }
-
-  const { data, error } = await supabaseAdmin.auth.admin.createUser({
-    email: email.trim().toLowerCase(),
-    password,
-    email_confirm: true,
-    user_metadata: {
-      name: name ?? '',
-      role,
-    },
-    app_metadata: {
-      role,
-    },
-  });
-
-  if (error) {
-    if (error.message.includes('already registered') || error.message.includes('already exists')) {
-      res.status(409).json({
-        error: `Ya existe un usuario con el correo ${email}. Usa un correo diferente.`,
-      });
-    } else {
-      res.status(500).json({ error: `Error al crear usuario: ${error.message}` });
+// ── Usuarios ──────────────────────────────────────────────────────────────
+adminRouter.get(
+  '/users',
+  route(async (_req, res) => {
+    const users: User[] = [];
+    for (let page = 1; ; page++) {
+      const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 100 });
+      if (error) throw authError(error);
+      users.push(...data.users);
+      if (data.users.length < 100) break;
     }
-    return;
-  }
+    res.json(users.map(publicUser));
+  })
+);
 
-  res.status(201).json({
-    message: `Usuario ${role === 'admin' ? 'Administrador' : 'Recepcionista'} creado exitosamente.`,
-    user: {
-      id: data.user.id,
-      email: data.user.email,
-      role,
-      created_at: data.user.created_at,
-    },
-  });
-});
-
-adminRouter.patch('/users/:uid', async (req: Request, res: Response): Promise<void> => {
-  const { uid } = req.params;
-  const { email, password, name, role } = req.body as {
-    email?: string;
-    password?: string;
-    name?: string;
-    role?: 'admin' | 'receptionist';
-  };
-
-  if (!uid) {
-    res.status(400).json({ error: 'El ID del usuario (uid) es obligatorio.' });
-    return;
-  }
-
-  const updatePayload: Parameters<typeof supabaseAdmin.auth.admin.updateUserById>[1] = {};
-
-  if (email) updatePayload.email = email.trim().toLowerCase();
-  if (password) {
-    if (password.length < 8) {
-      res.status(400).json({ error: 'La nueva contraseña debe tener al menos 8 caracteres.' });
-      return;
-    }
-    updatePayload.password = password;
-  }
-  if (name || role) {
-    updatePayload.user_metadata = { ...(name && { name }), ...(role && { role }) };
-    if (role) {
-      updatePayload.app_metadata = { role };
-    }
-  }
-
-  if (Object.keys(updatePayload).length === 0) {
-    res.status(400).json({
-      error: 'Debes enviar al menos un campo para actualizar (email, password, name o role).',
+adminRouter.post(
+  '/users',
+  route(async (req, res) => {
+    const body = parse(
+      z.object({ name: text('Escribe el nombre.'), email: z.email('El correo no es válido.'), password, role }),
+      req.body
+    );
+    const { data, error } = await supabaseAdmin.auth.admin.createUser({
+      email: body.email.toLowerCase(),
+      password: body.password,
+      email_confirm: true,
+      user_metadata: { name: body.name },
+      app_metadata: { role: body.role },
     });
-    return;
-  }
+    if (error) throw authError(error);
+    await audit(req.staff!.name, 'Creó un usuario', `${body.name} (${body.email})`);
+    res.status(201).json(publicUser(data.user));
+  })
+);
 
-  const { data, error } = await supabaseAdmin.auth.admin.updateUserById(uid, updatePayload);
-
-  if (error) {
-    res.status(500).json({ error: `Error al actualizar usuario: ${error.message}` });
-    return;
-  }
-
-  res.json({
-    message: 'Usuario actualizado correctamente.',
-    user: {
-      id: data.user.id,
-      email: data.user.email,
-      app_metadata: data.user.app_metadata,
-      updated_at: data.user.updated_at,
-    },
-  });
-});
-
-adminRouter.delete('/users/:uid', async (req: Request, res: Response): Promise<void> => {
-  const { uid } = req.params;
-  const requestingUser = req.supabaseUser!;
-
-  if (!uid) {
-    res.status(400).json({ error: 'El ID del usuario (uid) es obligatorio.' });
-    return;
-  }
-
-  if (uid === requestingUser.id) {
-    res.status(400).json({
-      error: 'No puedes eliminar tu propia cuenta de Administrador desde esta interfaz.',
+adminRouter.patch(
+  '/users/:id',
+  route(async (req, res) => {
+    const id = parse(uuid, req.params.id);
+    const body = parse(
+      z.object({ name: text('Escribe el nombre.'), role, password: password.optional() }),
+      req.body
+    );
+    if (id === req.staff!.id && body.role !== 'admin') {
+      throw new HttpError(400, 'No puedes quitarte a ti mismo el rol de administrador.');
+    }
+    const { data, error } = await supabaseAdmin.auth.admin.updateUserById(id, {
+      user_metadata: { name: body.name },
+      app_metadata: { role: body.role },
+      ...(body.password && { password: body.password }),
     });
-    return;
-  }
+    if (error) throw authError(error);
+    await audit(
+      req.staff!.name,
+      'Editó un usuario',
+      `${body.name}${body.password ? ', con contraseña nueva' : ''}`
+    );
+    res.json(publicUser(data.user));
+  })
+);
 
-  const { error } = await supabaseAdmin.auth.admin.deleteUser(uid);
+adminRouter.delete(
+  '/users/:id',
+  route(async (req, res) => {
+    const id = parse(uuid, req.params.id);
+    if (id === req.staff!.id) throw new HttpError(400, 'No puedes eliminar tu propia cuenta.');
+    const { data } = await supabaseAdmin.auth.admin.getUserById(id);
+    const { error } = await supabaseAdmin.auth.admin.deleteUser(id);
+    if (error) throw authError(error);
+    await audit(req.staff!.name, 'Eliminó un usuario', data.user?.email ?? id);
+    res.json({ ok: true });
+  })
+);
 
-  if (error) {
-    res.status(500).json({ error: `Error al eliminar usuario: ${error.message}` });
-    return;
-  }
-
-  res.json({ message: `Usuario ${uid} eliminado correctamente del sistema.` });
+// ── Catálogo ──────────────────────────────────────────────────────────────
+const roomSchema = z.object({
+  number: text('Escribe el número.'),
+  type: text('Escribe el tipo.'),
+  floor: z.number('Escribe el piso.').int().min(-5).max(200),
+  capacity: z.number('Escribe la capacidad.').int().min(1, 'La capacidad mínima es 1.').max(20, 'La capacidad máxima es 20.'),
+  rate: money,
+  active: z.boolean(),
 });
+const productSchema = z.object({
+  name: text('Escribe el nombre.'),
+  category: text('Escribe la categoría.'),
+  price: money,
+  active: z.boolean(),
+});
+
+async function assertRoomIsFree(id: string): Promise<void> {
+  const { count, error } = await supabaseAdmin
+    .from('reservations')
+    .select('id', { count: 'exact', head: true })
+    .eq('room_id', id)
+    .in('status', ['pendiente', 'confirmada', 'en_casa']);
+  if (error) throw dbError(error);
+  if (count) throw new HttpError(409, 'La habitación tiene reservas activas. Muévelas o cancélalas primero.');
+}
+
+adminRouter.post(
+  '/rooms',
+  route(async (req, res) => {
+    const body = parse(roomSchema, req.body);
+    const { error } = await supabaseAdmin.from('rooms').insert(body);
+    if (error) throw error.code === '23505' ? new HttpError(409, `Ya existe la habitación ${body.number}.`) : dbError(error);
+    await audit(req.staff!.name, 'Creó una habitación', body.number);
+    res.status(201).json({ ok: true });
+  })
+);
+
+adminRouter.put(
+  '/rooms/:id',
+  route(async (req, res) => {
+    const id = parse(uuid, req.params.id);
+    const body = parse(roomSchema, req.body);
+    if (!body.active) await assertRoomIsFree(id);
+    const { data: before } = await supabaseAdmin.from('rooms').select('rate').eq('id', id).maybeSingle();
+    const { error } = await supabaseAdmin.from('rooms').update(body).eq('id', id);
+    if (error) throw error.code === '23505' ? new HttpError(409, `Ya existe la habitación ${body.number}.`) : dbError(error);
+    await audit(
+      req.staff!.name,
+      'Editó una habitación',
+      before && before.rate !== body.rate ? `${body.number}, tarifa de ${before.rate} a ${body.rate}` : body.number
+    );
+    res.json({ ok: true });
+  })
+);
+
+adminRouter.post(
+  '/products',
+  route(async (req, res) => {
+    const body = parse(productSchema, req.body);
+    const { error } = await supabaseAdmin.from('products').insert(body);
+    if (error) throw dbError(error);
+    await audit(req.staff!.name, 'Creó un producto', body.name);
+    res.status(201).json({ ok: true });
+  })
+);
+
+adminRouter.put(
+  '/products/:id',
+  route(async (req, res) => {
+    const id = parse(uuid, req.params.id);
+    const body = parse(productSchema, req.body);
+    const { error } = await supabaseAdmin.from('products').update(body).eq('id', id);
+    if (error) throw dbError(error);
+    await audit(req.staff!.name, 'Editó un producto', `${body.name}, ${body.price}`);
+    res.json({ ok: true });
+  })
+);
+
+adminRouter.get(
+  '/activity',
+  route(async (_req, res) => {
+    const { data, error } = await supabaseAdmin
+      .from('audit_log')
+      .select('*')
+      .order('id', { ascending: false })
+      .limit(200);
+    if (error) throw dbError(error);
+    res.json(data);
+  })
+);
+
+// ── Acciones de gerencia sobre la operación ───────────────────────────────
+adminRouter.post(
+  '/reservations/:id/discount',
+  route(async (req, res) => {
+    const id = parse(uuid, req.params.id);
+    const { percent } = parse(z.object({ percent: z.number().min(0).max(100) }), req.body);
+    const { data, error } = await supabaseAdmin
+      .from('reservations')
+      .update({ discount_pct: percent })
+      .eq('id', id)
+      .in('status', ['pendiente', 'confirmada', 'en_casa'])
+      .select('code');
+    if (error) throw dbError(error);
+    if (!data.length) throw new HttpError(409, 'La reserva ya está cerrada.');
+    await audit(req.staff!.name, 'Cambió un descuento', `${data[0].code}, ${percent} %`);
+    res.json({ ok: true });
+  })
+);
+
+adminRouter.post(
+  '/payments/:id/void',
+  route(async (req, res) => {
+    const id = parse(uuid, req.params.id);
+    const { reason } = parse(z.object({ reason: text('Escribe el motivo.') }), req.body);
+    const { data, error } = await supabaseAdmin.rpc('void_payment', { p_id: id, p_reason: reason });
+    if (error) throw dbError(error);
+    await audit(req.staff!.name, 'Anuló un pago', `${data}: ${reason}`);
+    res.json({ ok: true });
+  })
+);
+
+adminRouter.post(
+  '/charges/:id/void',
+  route(async (req, res) => {
+    const id = parse(uuid, req.params.id);
+    const { error } = await supabaseAdmin.rpc('void_charge', { p_id: id });
+    if (error) throw dbError(error);
+    await audit(req.staff!.name, 'Anuló un consumo');
+    res.json({ ok: true });
+  })
+);

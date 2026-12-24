@@ -1,79 +1,35 @@
-import type { Request, Response, NextFunction } from 'express';
-import type { User } from '@supabase/supabase-js';
-import { supabaseAdmin } from '../supabaseAdmin';
+import type { RequestHandler } from 'express';
+import { HttpError } from '../lib/http';
+import { nameOf, roleOf, type Role } from '../lib/roles';
+import { supabaseAdmin } from '../lib/supabase';
 
 declare global {
   namespace Express {
     interface Request {
-      supabaseUser?: User;
+      staff?: { id: string; name: string; role: Role; token: string };
     }
   }
 }
 
-export async function requireAuth(
-  req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
-  const authHeader = req.headers.authorization;
+export const requireAuth: RequestHandler = (req, _res, next) => {
+  (async () => {
+    const [scheme, token] = (req.headers.authorization ?? '').split(' ');
+    if (scheme !== 'Bearer' || !token) throw new HttpError(401, 'Inicia sesión para continuar.');
 
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    res.status(401).json({
-      error: 'No autorizado.',
-      detail: 'Debes incluir un token de sesión válido en el header Authorization: Bearer <token>.',
-    });
-    return;
-  }
+    const { data, error } = await supabaseAdmin.auth.getUser(token);
+    if (error || !data.user) {
+      if (error && (!error.status || error.status >= 500)) {
+        throw new HttpError(503, 'No se pudo verificar la sesión. Inténtalo de nuevo.');
+      }
+      throw new HttpError(401, 'Tu sesión expiró. Inicia sesión de nuevo.');
+    }
 
-  const token = authHeader.split(' ')[1];
+    const role = roleOf(data.user);
+    if (!role) throw new HttpError(403, 'Tu cuenta no tiene acceso. Pide a un administrador que te asigne un rol.');
+    req.staff = { id: data.user.id, name: nameOf(data.user), role, token };
+  })().then(() => next(), next);
+};
 
-  if (!token || token.trim() === '') {
-    res.status(401).json({ error: 'Token de sesión vacío o inválido.' });
-    return;
-  }
-
-  const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
-
-  if (error || !user) {
-    const isExpired =
-      error?.message?.includes('expired') || error?.message?.includes('JWT expired');
-    res.status(401).json({
-      error: isExpired
-        ? 'La sesión ha expirado. Por favor inicia sesión nuevamente.'
-        : 'Token de sesión inválido o revocado.',
-      detail: error?.message,
-    });
-    return;
-  }
-
-  req.supabaseUser = user;
-  next();
-}
-
-export function requireAdmin(
-  req: Request,
-  res: Response,
-  next: NextFunction
-): void {
-  const user = req.supabaseUser;
-  const adminEmail = process.env.VITE_ADMIN_EMAIL;
-
-  if (!user) {
-    res.status(401).json({ error: 'Usuario no autenticado.' });
-    return;
-  }
-
-  const roleFromMetadata = user.app_metadata?.role;
-  const isAdminByMetadata = roleFromMetadata === 'admin';
-  const isAdminByEmail = adminEmail && user.email === adminEmail;
-
-  if (!isAdminByMetadata && !isAdminByEmail) {
-    res.status(403).json({
-      error: 'Acceso denegado.',
-      detail: 'Esta operación requiere privilegios de Administrador (Gerencia).',
-    });
-    return;
-  }
-
-  next();
-}
+export const requireAdmin: RequestHandler = (req, _res, next) => {
+  next(req.staff?.role === 'admin' ? undefined : new HttpError(403, 'Esta acción es solo para administradores.'));
+};
