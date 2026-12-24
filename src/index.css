@@ -4,41 +4,32 @@
 
 @theme {
   --font-sans: 'Jost Variable', 'Century Gothic', sans-serif;
-  /* Rótulo art déco, la época en que se popularizó la talla esmeralda. Solo tiene un grosor. */
-  --font-display: 'Federo', 'Jost Variable', serif;
+  /* Solo para el nombre del hotel. */
+  --font-brand: 'Federo', 'Jost Variable', serif;
 
-  --color-pine: #0b3d33;
-  --color-pine-deep: #06251f;
-  --color-pine-soft: #14513f;
-  --color-mint: #a9ead0;
-  --color-ground: #d9e5df;
-  --color-line: #c3d3cb;
-  --color-ink: #0c211b;
-  --color-muted: #435a51;
-
-  /* Cada estado del hotel es una piedra; el color nunca va sin su texto. */
+  /* Toda la interfaz usa verdes y blanco. Los estados se distinguen por
+     intensidad, contorno o trama, y siempre llevan su texto. */
+  --color-pine: #0d4a3a;
+  --color-pine-deep: #07332a;
   --color-emerald: #08704f;
-  --color-emerald-wash: #cdebdd;
-  --color-sapphire: #1c49a8;
-  --color-sapphire-wash: #d5e1fa;
-  --color-topaz: #7f4a00;
-  --color-topaz-wash: #fde3ae;
-  --color-ruby: #a3173a;
-  --color-ruby-wash: #fad5dd;
-  --color-amethyst: #5f3a99;
-  --color-amethyst-wash: #e4d8f6;
+  --color-jade: #7fcaa9;
+  --color-mint: #b5e3cf;
+  --color-emerald-wash: #dff1e8;
+  --color-ground: #eff6f2;
+  --color-line: #cddfd6;
+  --color-ink: #10261f;
+  --color-muted: #486056;
 }
 
 @layer base {
   html {
-    /* Lo que se ve al rebotar el desplazamiento por arriba es el estuche. */
-    background: var(--color-pine-deep);
+    background: var(--color-pine);
   }
   body {
     @apply min-h-dvh overflow-x-clip bg-ground font-sans text-[17px] leading-normal text-ink antialiased;
   }
   h1, h2, h3 {
-    @apply font-display font-normal;
+    @apply font-medium;
   }
   strong {
     @apply font-semibold;
@@ -51,13 +42,13 @@
     outline-offset: 2px;
   }
   dialog::backdrop {
-    background: rgb(6 37 31 / 0.72);
+    background: rgb(7 51 42 / 0.6);
   }
 }
 
 /* Todo lo que en otra app sería una esquina redonda aquí es un chaflán. */
 @utility cut {
-  --c: 10px;
+  --c: 7px;
   clip-path: polygon(
     var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)),
     calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c)
@@ -81,25 +72,25 @@
     @apply bg-emerald text-white hover:bg-pine;
   }
   .btn-plain {
-    @apply bg-pine/12 text-pine hover:bg-pine hover:text-white;
+    @apply bg-emerald-wash text-pine hover:bg-mint;
   }
-  .btn-mint {
-    @apply bg-mint text-pine-deep hover:bg-white;
+  .btn-light {
+    @apply bg-white text-pine hover:bg-mint;
   }
   .btn-danger {
-    @apply bg-ruby text-white hover:brightness-90;
+    @apply bg-pine-deep text-white hover:bg-ink;
   }
   .btn-link {
     @apply inline-flex min-h-10 items-center gap-1.5 font-medium text-emerald underline decoration-emerald/40 underline-offset-4 hover:decoration-emerald;
   }
   .input {
-    @apply min-h-11 w-full min-w-0 border-b-2 border-muted bg-[#e9f1ed] px-3 py-2 text-[17px] text-ink placeholder:text-muted focus:border-emerald focus:bg-white focus:outline-none disabled:opacity-60;
+    @apply min-h-11 w-full min-w-0 border-b-2 border-muted bg-ground px-3 py-2 text-[17px] text-ink placeholder:text-muted focus:border-emerald focus:bg-white focus:outline-none disabled:opacity-60;
   }
   .panel {
     @apply cut bg-white;
-    --c: 18px;
+    --c: 12px;
   }
-  /* Lista como bandejas de un estuche: una pieza por fila, sin caja alrededor. */
+  /* Lista con una pieza por fila, sin caja alrededor. */
   .panel:has(> .trays) {
     background: none;
     clip-path: none;
@@ -117,31 +108,23 @@
     @apply px-4 py-3 align-middle tabular-nums;
   }
 
-  /* El estuche: franja oscura a todo el ancho que lleva el título y su canto facetado. */
-  .case {
-    @apply relative bg-pine-deep text-white;
-    box-shadow: 0 0 0 100vmax var(--color-pine-deep);
-    clip-path: inset(0 -100vmax);
+  /* Sobre el fondo de página, los controles son blancos; dentro de un panel, verde claro. */
+  main > header .btn-plain, main > .input, main > div > .input {
+    @apply bg-white hover:bg-mint;
   }
-  .case::after {
-    content: '';
-    position: absolute;
-    bottom: 0;
-    left: 50%;
-    width: 100vw;
-    height: 8px;
-    transform: translateX(-50%);
-    background: linear-gradient(
-      115deg, #0f5a46 0 9%, #1c7a5d 0 17%, #0b3d33 0 31%, #7fdcb9 0 36%, #26906f 0 52%,
-      #0f5a46 0 61%, #a9ead0 0 64%, #1c7a5d 0 79%, #0b3d33 0 90%, #3fa583 0
-    );
+  main > .input:hover, main > div > .input:hover {
+    @apply bg-white;
   }
-  .case .btn-plain {
-    @apply bg-white/14 text-white hover:bg-white hover:text-pine-deep;
+  .choice {
+    @apply bg-white text-pine hover:bg-mint;
+  }
+  .panel .choice, dialog .choice {
+    @apply bg-emerald-wash hover:bg-mint;
   }
 
-  .case .btn-primary {
-    @apply bg-mint text-pine-deep hover:bg-white;
+  /* Trama para lo que no está disponible o aún no es firme. */
+  .hatch {
+    background-image: repeating-linear-gradient(135deg, var(--color-mint) 0 3px, var(--color-emerald-wash) 3px 8px);
   }
 
   /* Estancia en el calendario: entra a mediodía y sale a mediodía. */
@@ -152,11 +135,11 @@
     animation: sheet 0.2s ease-out;
   }
   dialog.sheet {
-    clip-path: polygon(22px 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%, 0 22px);
+    clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%, 0 14px);
   }
   @media (width >= 40rem) {
     dialog.sheet {
-      --c: 22px;
+      --c: 14px;
       clip-path: polygon(
         var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)),
         calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c)

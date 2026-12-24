@@ -1,6 +1,6 @@
 import { ChevronRight, Plus } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { ErrorNote, Field, Modal, Pill, RoomTag } from '../components/ui';
+import { ErrorNote, Field, Modal, PageHeader, Pill, RoomSwatch, RoomTag, roomStateLabel } from '../components/ui';
 import { api } from '../lib/api';
 import { useAction, useHotel } from '../lib/context';
 import { longDate, money, plural, shortDate } from '../lib/format';
@@ -13,43 +13,39 @@ export function HoyScreen() {
   const rooms = data.rooms.filter((r) => r.active).map((room) => ({ room, state: roomState(room, data.reservations) }));
   const count = (state: RoomState) => rooms.filter((r) => r.state === state).length;
   const floors = [...new Set(rooms.map((r) => r.room.floor))].sort((a, b) => b - a);
-  const legend: [RoomState, string, string][] = [
-    ['libre', 'text-[#5cc9a2]', 'listas'],
-    ['ocupada', 'text-[#8fb0ff]', 'ocupadas'],
-    ['sucia', 'text-[#f4b02e]', 'por limpiar'],
-    ['mantenimiento', 'text-[#ff8ba5]', 'en mantenimiento'],
-  ];
+  const states: RoomState[] = ['libre', 'ocupada', 'sucia', 'mantenimiento'];
   const [day, date] = longDate(data.today).split(', ');
 
   return (
     <>
-      <section aria-label="Habitaciones ahora" className="case mb-9 grid items-center gap-x-12 gap-y-7 pt-5 pb-10 lg:grid-cols-[1fr_1.35fr] lg:pt-6 lg:pb-14">
-        <div>
-          <h1 className="text-[44px] leading-[0.95] lg:text-[76px]">
-            {day[0].toUpperCase() + day.slice(1)}
-            <span className="block text-[24px] leading-tight text-mint lg:mt-2 lg:text-[34px]">{date}</span>
-          </h1>
-          <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-1 lg:mt-10 lg:block lg:space-y-1">
-            {legend.map(([state, color, label]) => (
-              <li key={state} className="flex items-baseline gap-2 lg:text-xl">
-                <span className={`font-display text-2xl lg:w-12 lg:text-5xl ${color}`}>{count(state)}</span> {label}
-              </li>
-            ))}
-          </ul>
-        </div>
+      <PageHeader title={day[0].toUpperCase() + day.slice(1)} subtitle={date} />
+
+      <section aria-label="Habitaciones ahora" className="panel mb-9 grid lg:grid-cols-[17rem_1fr]">
+        <dl className="grid gap-x-5 border-line min-[380px]:grid-cols-2 p-5 max-lg:border-b lg:block lg:divide-y lg:divide-line lg:border-r lg:py-3">
+          {states.map((state) => (
+            <div key={state} className="flex items-center gap-2 py-2 lg:gap-3 lg:py-3">
+              <RoomSwatch state={state} />
+              <dt className="flex-1 text-[15px] lg:text-[17px]">{roomStateLabel(state)}</dt>
+              <dd className="text-2xl font-medium text-pine tabular-nums lg:text-3xl">{count(state)}</dd>
+            </div>
+          ))}
+        </dl>
         {/* El hotel en alzado: cada piso es una hilera y el último queda arriba. */}
-        <div className="space-y-2 lg:space-y-3">
+        <div className="divide-y divide-line px-5 lg:self-center">
           {floors.map((floor) => (
-            <ul key={floor} aria-label={`Piso ${floor}`} className="flex flex-wrap justify-center gap-2 lg:gap-3">
-              {rooms.filter((r) => r.room.floor === floor).map(({ room, state }) => (
-                <li key={room.id}>
-                  <Window
-                    number={room.number} state={state} roomId={room.id}
-                    stay={data.reservations.find((r) => r.room_id === room.id && r.status === 'en_casa')}
-                  />
-                </li>
-              ))}
-            </ul>
+            <div key={floor} className="flex items-center gap-4 py-3">
+              <h2 className="w-14 shrink-0 text-[15px] text-muted">Piso {floor}</h2>
+              <ul className="flex flex-wrap gap-1.5 lg:gap-3">
+                {rooms.filter((r) => r.room.floor === floor).map(({ room, state }) => (
+                  <li key={room.id}>
+                    <Window
+                      number={room.number} state={state} roomId={room.id}
+                      stay={data.reservations.find((r) => r.room_id === room.id && r.status === 'en_casa')}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
         </div>
       </section>
@@ -58,13 +54,13 @@ export function HoyScreen() {
         <DayList
           title="Llegadas" items={arrivals}
           empty={<>No quedan llegadas por hoy. <button className="btn-link" onClick={() => newReservation()}>Crear una reserva</button></>}
-          note={(r) => r.check_in < data.today ? <Pill className="bg-ruby-wash text-ruby">Debía llegar el {shortDate(r.check_in)}</Pill>
-            : r.status === 'pendiente' ? <Pill className="bg-topaz-wash text-topaz">Sin confirmar</Pill>
+          note={(r) => r.check_in < data.today ? <Pill className="bg-pine-deep text-white">Debía llegar el {shortDate(r.check_in)}</Pill>
+            : r.status === 'pendiente' ? <Pill className="hatch text-pine-deep">Sin confirmar</Pill>
             : <>Hasta el {shortDate(r.check_out)}</>}
         />
         <DayList
           title="Salidas" items={departures} empty="No quedan salidas por hoy."
-          note={(r) => r.check_out < data.today ? <Pill className="bg-ruby-wash text-ruby">Debía salir el {shortDate(r.check_out)}</Pill>
+          note={(r) => r.check_out < data.today ? <Pill className="bg-pine-deep text-white">Debía salir el {shortDate(r.check_out)}</Pill>
             : r.balance > 0 ? <>Debe {money(r.balance)}</> : <>Cuenta saldada</>}
         />
         <Tasks tasks={data.tasks} />
@@ -84,9 +80,9 @@ function Window({ number, state, stay, roomId }: { number: string; state: RoomSt
         else if (state === 'libre') newReservation({ roomId, checkIn: data.today });
         else window.location.hash = '/habitaciones';
       }}
-      className="block transition-transform hover:-translate-y-1 focus-visible:outline-mint"
+      className="block hover:opacity-75"
     >
-      <RoomTag number={number} state={state} className="w-15 lg:w-[88px]" />
+      <RoomTag number={number} state={state} className="w-11 lg:w-16" />
     </button>
   );
 }
@@ -97,8 +93,8 @@ function DayList({ title, items, empty, note }: {
   const { openReservation } = useHotel();
   return (
     <section>
-      <h2 className="mb-3 flex items-baseline justify-between text-3xl">
-        {title} <span className="text-emerald">{items.length}</span>
+      <h2 className="mb-3 flex items-baseline justify-between text-xl">
+        {title} <span className="text-muted">{items.length}</span>
       </h2>
       {items.length === 0 ? (
         <p className="text-muted">{empty}</p>
@@ -107,7 +103,7 @@ function DayList({ title, items, empty, note }: {
           {items.map((r) => (
             <li key={r.id}>
               <button onClick={() => openReservation(r.id)} className="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-emerald-wash">
-                <RoomTag number={r.room_number} status={r.status} />
+                <RoomTag number={r.room_number} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{r.guest_name}</span>
                   <span className="text-[15px] text-muted">{note(r)}</span>
@@ -132,9 +128,9 @@ function Tasks({ tasks }: { tasks: Task[] }) {
 
   return (
     <section>
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-3xl leading-normal">Tareas <span className="sr-only">{plural(pending, 'pendiente', 'pendientes')}</span></h2>
-        <button className="btn-link px-2" onClick={() => setAdding(true)}><Plus size={18} aria-hidden /> Agregar</button>
+      <div className="mb-3 flex items-baseline justify-between">
+        <h2 className="text-xl">Tareas <span className="sr-only">{plural(pending, 'pendiente', 'pendientes')}</span></h2>
+        <button className="btn-link -my-2" onClick={() => setAdding(true)}><Plus size={18} aria-hidden /> Agregar</button>
       </div>
       {error && <ErrorNote>{error}</ErrorNote>}
       {sorted.length === 0 ? (
@@ -153,7 +149,7 @@ function Tasks({ tasks }: { tasks: Task[] }) {
                 />
                 <span className={`min-w-0 break-words ${t.done_at ? 'text-muted line-through' : ''}`}>
                   <span className="font-medium">{t.title}</span>
-                  {t.urgent && !t.done_at && <> <Pill className="bg-ruby-wash text-ruby">Urgente</Pill></>}
+                  {t.urgent && !t.done_at && <> <Pill className="bg-pine-deep text-white">Urgente</Pill></>}
                   {t.detail && <span className="block text-[15px] text-muted">{t.detail}</span>}
                 </span>
               </label>

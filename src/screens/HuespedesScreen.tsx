@@ -11,7 +11,7 @@ const TAGS: { value: GuestTag; label: string }[] = [
   { value: 'vip', label: 'VIP' },
   { value: 'atencion', label: 'Requiere atención' },
 ];
-const tagStyle = { vip: 'bg-amethyst-wash text-amethyst', atencion: 'bg-topaz-wash text-topaz' };
+const tagStyle = { vip: 'bg-pine text-white', atencion: 'hatch text-pine-deep' };
 const TagPill = ({ tag }: { tag: GuestTag }) =>
   tag === 'regular' ? null : <Pill className={tagStyle[tag]}>{TAGS.find((t) => t.value === tag)!.label}</Pill>;
 

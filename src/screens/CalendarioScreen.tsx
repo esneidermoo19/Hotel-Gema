@@ -8,10 +8,10 @@ import type { ReservationStatus } from '../types';
 
 const DAYS = 14;
 const BARS: Partial<Record<ReservationStatus, string>> = {
-  pendiente: 'bg-[#f2b84b] text-ink',
-  confirmada: 'bg-amethyst text-white',
-  en_casa: 'bg-sapphire text-white',
-  finalizada: 'bg-[#b9c7c1] text-ink',
+  pendiente: 'hatch text-pine-deep',
+  confirmada: 'bg-jade text-pine-deep',
+  en_casa: 'bg-pine text-white',
+  finalizada: 'bg-line text-muted',
 };
 
 export function CalendarioScreen() {
@@ -46,7 +46,7 @@ export function CalendarioScreen() {
               {days.map((d) => (
                 <div key={d} className={`flex-1 py-2 text-center text-[15px] ${d === data.today ? 'bg-mint font-medium text-pine-deep' : 'text-muted'}`}>
                   <span className="block">{weekday(d)}</span>
-                  <span className="font-display text-2xl leading-none text-ink">{Number(d.slice(8))}</span>
+                  <span className="text-xl leading-tight font-medium text-ink">{Number(d.slice(8))}</span>
                 </div>
               ))}
             </div>

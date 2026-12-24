@@ -27,14 +27,14 @@ export function CajaScreen() {
       </PageHeader>
 
       <dl className="panel mb-6 grid grid-cols-2 divide-line max-md:[&>div:nth-child(-n+2)]:border-b max-md:[&>div:nth-child(odd)]:border-r md:grid-cols-4 md:divide-x [&>div]:border-line [&>div]:px-5 [&>div]:py-4">
-        <div className="bg-mint">
+        <div className="bg-emerald-wash">
           <dt className="text-[15px]">Efectivo en caja</dt>
-          <dd className="font-display text-3xl lg:text-4xl">{money(expected)}</dd>
+          <dd className="text-2xl font-medium text-pine tabular-nums lg:text-3xl">{money(expected)}</dd>
         </div>
         {METHODS.map((m) => (
           <div key={m.value}>
             <dt className="text-[15px] text-muted">{m.value === 'efectivo' ? 'Cobrado en efectivo' : m.label}</dt>
-            <dd className="font-display text-3xl lg:text-4xl">{money(sum(m.value))}</dd>
+            <dd className="text-2xl font-medium text-pine tabular-nums lg:text-3xl">{money(sum(m.value))}</dd>
           </div>
         ))}
       </dl>
@@ -58,7 +58,7 @@ export function CajaScreen() {
                       Esperado {money(c.opening_cash + c.cash_sales)}, contado {money(c.counted_cash)}{c.notes && `. ${c.notes}`}
                     </p>
                   </div>
-                  <p className={`font-medium whitespace-nowrap tabular-nums ${c.difference === 0 ? 'text-emerald' : 'text-ruby'}`}>
+                  <p className={`font-medium whitespace-nowrap tabular-nums ${c.difference === 0 ? 'text-emerald' : 'cut bg-pine-deep px-3 py-1 text-white'}`}>
                     {c.difference === 0 ? 'Cuadrado' : c.difference > 0 ? `Sobran ${money(c.difference)}` : `Faltan ${money(-c.difference)}`}
                   </p>
                 </li>
@@ -76,12 +76,12 @@ export function CajaScreen() {
                       {guest ? <button className="text-left hover:text-emerald hover:underline" onClick={() => openReservation(guest.id)}>{p.concept}, {guest.guest_name}</button> : p.concept}
                     </p>
                     <p className="text-[15px] text-muted">{p.folio}, {dateTime(p.created_at, data.timeZone)}, {methodLabel(p.method).toLowerCase()}, {p.created_by}</p>
-                    {p.void_reason && <p className="text-[15px] text-ruby">Anulado: {p.void_reason}</p>}
+                    {p.void_reason && <p className="text-[15px] text-pine">Anulado: {p.void_reason}</p>}
                   </div>
                   <div className="text-right">
                     <p className={`font-medium tabular-nums ${p.void_reason ? 'text-muted line-through' : ''}`}>{money(p.amount)}</p>
                     {isAdmin && !p.void_reason && !p.closure_id && (
-                      <button className="min-h-8 text-[15px] font-medium text-ruby hover:underline" onClick={() => setVoiding(p)}>Anular</button>
+                      <button className="min-h-8 text-[15px] font-medium text-emerald hover:underline" onClick={() => setVoiding(p)}>Anular</button>
                     )}
                   </div>
                 </li>

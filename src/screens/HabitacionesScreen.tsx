@@ -28,7 +28,7 @@ export function HabitacionesScreen() {
       <div className="space-y-7">
         {floors.map((floor) => (
           <section key={floor}>
-            <h2 className="mb-3 text-3xl">Piso {floor}</h2>
+            <h2 className="mb-3 text-xl">Piso {floor}</h2>
             <ul className="trays">
               {shown.filter((r) => r.room.floor === floor).map(({ room, state }) => (
                 <RoomRow key={room.id} room={room} state={state} onRepair={() => setRepairing(room)} />

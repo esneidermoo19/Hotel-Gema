@@ -73,7 +73,7 @@ export function NuevaReservaScreen({ roomId: presetRoom, checkIn: presetDate, gu
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
           <section className="panel p-5">
-            <h2 className="mb-4 text-3xl">Estancia</h2>
+            <h2 className="mb-4 text-xl">Estancia</h2>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               <Field label="Llegada" className="max-sm:col-span-2">
                 <input className="input" type="date" min={data.today} value={checkIn} onChange={(e) => changeCheckIn(e.target.value)} />
@@ -95,7 +95,7 @@ export function NuevaReservaScreen({ roomId: presetRoom, checkIn: presetDate, gu
           </section>
 
           <section className="panel p-5">
-            <h2 className="mb-4 text-3xl">Habitación</h2>
+            <h2 className="mb-4 text-xl">Habitación</h2>
             {!validDates ? <p className="text-muted">Elige unas fechas válidas para ver qué está libre.</p>
               : available.length === 0 ? <p className="text-muted">No hay habitaciones libres para {plural(adults + children, 'persona', 'personas')} en esas fechas.</p>
               : (
@@ -104,7 +104,7 @@ export function NuevaReservaScreen({ roomId: presetRoom, checkIn: presetDate, gu
                     <label
                       key={r.id}
                       className={`cut flex cursor-pointer items-center gap-3 p-3 has-focus-visible:outline-3 has-focus-visible:-outline-offset-5 has-focus-visible:outline-current ${
-                        r.id === room?.id ? 'bg-pine-deep text-white [&_.text-muted]:text-white/80' : 'bg-[#e9f1ed] hover:bg-emerald-wash'
+                        r.id === room?.id ? 'bg-pine text-white [&_.text-muted]:text-white/80' : 'bg-ground hover:bg-emerald-wash'
                       }`}
                     >
                       <input type="radio" name="room" className="sr-only" checked={r.id === room?.id} onChange={() => setRoomId(r.id)} />
@@ -123,7 +123,7 @@ export function NuevaReservaScreen({ roomId: presetRoom, checkIn: presetDate, gu
           </section>
 
           <section className="panel p-5">
-            <h2 className="mb-4 text-3xl">Huésped</h2>
+            <h2 className="mb-4 text-xl">Huésped</h2>
             {known ? (
               <div className="flex items-center justify-between gap-4 bg-ground px-4 py-3">
                 <div className="min-w-0">
@@ -177,7 +177,7 @@ export function NuevaReservaScreen({ roomId: presetRoom, checkIn: presetDate, gu
         <aside className="panel space-y-4 p-5 lg:sticky lg:top-6">
           <div>
             <p className="text-muted">{room ? `Habitación ${room.number}, ${plural(nights, 'noche', 'noches')}` : 'Elige una habitación'}</p>
-            <p className="font-display text-5xl">{money(total)}</p>
+            <p className="text-4xl font-medium text-pine tabular-nums">{money(total)}</p>
             {room && (
               <p className="text-[15px] text-muted">
                 {shortDate(checkIn)} a {shortDate(checkOut)}, incluye {Math.round(data.taxRate * 1000) / 10} % de impuestos

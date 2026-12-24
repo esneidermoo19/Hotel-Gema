@@ -85,7 +85,7 @@ function Users() {
                 <span className="block truncate text-[15px] text-muted">{u.email}</span>
               </span>
               <span className="text-right">
-                <span className={`block ${u.role ? '' : 'font-medium text-ruby'}`}>{ROLES.find((r) => r.value === u.role)?.label ?? 'Sin acceso'}</span>
+                <span className={`block ${u.role ? '' : 'font-semibold text-pine-deep'}`}>{ROLES.find((r) => r.value === u.role)?.label ?? 'Sin acceso'}</span>
                 <span className="text-[15px] text-muted">{u.last_sign_in_at ? `Entró ${dateTime(u.last_sign_in_at, data.timeZone)}` : 'Nunca ha entrado'}</span>
               </span>
             </Row>
@@ -129,7 +129,7 @@ function UserForm({ user, isMe, reloadUsers, onClose }: { user: StaffUser | null
           {user && !isMe && (confirming ? (
             <button type="button" className="btn btn-danger" disabled={busy} onClick={() => save(() => api('DELETE', `/admin/users/${user.id}`), 'Usuario eliminado')}>Sí, eliminar para siempre</button>
           ) : (
-            <button type="button" className="btn text-ruby hover:bg-ruby-wash" onClick={() => setConfirming(true)}>Eliminar usuario</button>
+            <button type="button" className="btn text-pine underline underline-offset-4 hover:bg-emerald-wash" onClick={() => setConfirming(true)}>Eliminar usuario</button>
           ))}
         </div>
       </form>

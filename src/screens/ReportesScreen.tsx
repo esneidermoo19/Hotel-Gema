@@ -31,7 +31,7 @@ export function ReportesScreen() {
     <>
       <PageHeader title="Reportes" subtitle="Según las reservas confirmadas y los consumos, sin impuestos">
         <button className="btn btn-plain px-3" aria-label="Mes anterior" disabled={month <= months[0]} onClick={() => setMonth(previousMonth(month))}><ChevronLeft size={20} aria-hidden /></button>
-        <span className="min-w-40 text-center font-display text-2xl">{title[0].toUpperCase() + title.slice(1)}</span>
+        <span className="text-center text-xl font-medium sm:min-w-44">{title[0].toUpperCase() + title.slice(1)}</span>
         <button className="btn btn-plain px-3" aria-label="Mes siguiente" disabled={month >= thisMonth} onClick={() => setMonth(nextMonth(month))}><ChevronRight size={20} aria-hidden /></button>
       </PageHeader>
 
@@ -44,7 +44,7 @@ export function ReportesScreen() {
 
       <div className="grid items-start gap-6 lg:grid-cols-[2fr_1fr]">
         <section className="panel p-5">
-          <h2 className="text-3xl">Ocupación por mes</h2>
+          <h2 className="text-xl">Ocupación por mes</h2>
           <p className="mb-5 text-muted">Toca un mes para ver su detalle.</p>
           <div className="relative">
             <div aria-hidden className="absolute inset-x-0 top-0 h-52">
@@ -59,7 +59,7 @@ export function ReportesScreen() {
                 >
                   <span className="flex h-52 items-end justify-center border-b border-muted">
                     <span
-                      className={`w-full max-w-6 ${m.month === month ? 'bg-pine' : 'bg-[#4fae8f] group-hover:bg-emerald'}`}
+                      className={`w-full max-w-6 ${m.month === month ? 'bg-pine' : 'bg-jade group-hover:bg-emerald'}`}
                       style={{ height: `${m.occupancy * 100}%` }}
                     />
                   </span>
@@ -90,7 +90,7 @@ export function ReportesScreen() {
         </section>
 
         <section className="panel p-5">
-          <h2 className="text-3xl">De dónde llegan</h2>
+          <h2 className="text-xl">De dónde llegan</h2>
           <p className="mb-5 text-muted">{plural(arrivals.length, 'reserva', 'reservas')} con llegada en el mes</p>
           <ul className="space-y-4">
             {origins.map((o) => (
@@ -109,7 +109,7 @@ export function ReportesScreen() {
 const Stat = ({ label, value, note }: { label: string; value: string; note: string }) => (
   <div>
     <dt className="font-medium">{label}</dt>
-    <dd className="font-display text-4xl sm:text-6xl">{value}</dd>
+    <dd className="text-3xl font-medium text-pine tabular-nums sm:text-4xl">{value}</dd>
     <dd className="text-[15px] text-muted">{note}</dd>
   </div>
 );

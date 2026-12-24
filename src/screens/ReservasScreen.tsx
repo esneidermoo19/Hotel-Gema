@@ -57,7 +57,7 @@ export function ReservasScreen() {
                   onClick={() => openReservation(r.id)}
                   className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-3 text-left hover:bg-emerald-wash md:grid-cols-[auto_1.6fr_1.2fr_1fr_120px_120px]"
                 >
-                  <RoomTag number={r.room_number} status={r.status} />
+                  <RoomTag number={r.room_number} />
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{r.guest_name}</span>
                     <span className="text-[15px] text-muted">{r.code}<span className="md:hidden">, {shortDate(r.check_in)} a {shortDate(r.check_out)}</span></span>
