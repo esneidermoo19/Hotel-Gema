@@ -73,7 +73,7 @@ export function NuevaReservaScreen({ roomId: presetRoom, checkIn: presetDate, gu
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
           <section className="panel p-5">
-            <h2 className="mb-4 text-lg">Estancia</h2>
+            <h2 className="mb-4 text-3xl">Estancia</h2>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               <Field label="Llegada" className="max-sm:col-span-2">
                 <input className="input" type="date" min={data.today} value={checkIn} onChange={(e) => changeCheckIn(e.target.value)} />
@@ -95,7 +95,7 @@ export function NuevaReservaScreen({ roomId: presetRoom, checkIn: presetDate, gu
           </section>
 
           <section className="panel p-5">
-            <h2 className="mb-4 text-lg">Habitación</h2>
+            <h2 className="mb-4 text-3xl">Habitación</h2>
             {!validDates ? <p className="text-muted">Elige unas fechas válidas para ver qué está libre.</p>
               : available.length === 0 ? <p className="text-muted">No hay habitaciones libres para {plural(adults + children, 'persona', 'personas')} en esas fechas.</p>
               : (
@@ -103,19 +103,19 @@ export function NuevaReservaScreen({ roomId: presetRoom, checkIn: presetDate, gu
                   {available.map((r) => (
                     <label
                       key={r.id}
-                      className={`flex cursor-pointer items-center gap-3 rounded-md border p-3 has-focus-visible:outline-2 has-focus-visible:outline-emerald ${
-                        r.id === room?.id ? 'border-emerald bg-emerald-wash' : 'border-line hover:border-emerald'
+                      className={`cut flex cursor-pointer items-center gap-3 p-3 has-focus-visible:outline-3 has-focus-visible:-outline-offset-5 has-focus-visible:outline-current ${
+                        r.id === room?.id ? 'bg-pine-deep text-white [&_.text-muted]:text-white/80' : 'bg-[#e9f1ed] hover:bg-emerald-wash'
                       }`}
                     >
                       <input type="radio" name="room" className="sr-only" checked={r.id === room?.id} onChange={() => setRoomId(r.id)} />
                       <RoomTag number={r.number} state={r.id === room?.id ? 'libre' : undefined} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-semibold">{r.type}</span>
-                        <span className="text-sm text-muted">
+                        <span className="block truncate font-medium">{r.type}</span>
+                        <span className="text-[15px] text-muted">
                           {r.status === 'mantenimiento' ? 'En mantenimiento ahora' : `Hasta ${plural(r.capacity, 'persona', 'personas')}`}
                         </span>
                       </span>
-                      <span className="font-semibold tabular-nums">{money(r.rate)}</span>
+                      <span className="font-medium tabular-nums">{money(r.rate)}</span>
                     </label>
                   ))}
                 </div>
@@ -123,12 +123,12 @@ export function NuevaReservaScreen({ roomId: presetRoom, checkIn: presetDate, gu
           </section>
 
           <section className="panel p-5">
-            <h2 className="mb-4 text-lg">Huésped</h2>
+            <h2 className="mb-4 text-3xl">Huésped</h2>
             {known ? (
-              <div className="flex items-center justify-between gap-4 rounded-md bg-ground px-4 py-3">
+              <div className="flex items-center justify-between gap-4 bg-ground px-4 py-3">
                 <div className="min-w-0">
-                  <p className="truncate font-semibold">{known.name}</p>
-                  <p className="truncate text-sm text-muted">{[known.document_id, known.phone].filter(Boolean).join(', ') || 'Ya registrado'}</p>
+                  <p className="truncate font-medium">{known.name}</p>
+                  <p className="truncate text-[15px] text-muted">{[known.document_id, known.phone].filter(Boolean).join(', ') || 'Ya registrado'}</p>
                 </div>
                 <button type="button" className="btn-link" onClick={() => setGuestId(null)}>Cambiar</button>
               </div>
@@ -140,7 +140,7 @@ export function NuevaReservaScreen({ roomId: presetRoom, checkIn: presetDate, gu
                   </Field>
                   {matches.length > 0 && (
                     <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <span className="text-sm text-muted">Ya registrados:</span>
+                      <span className="text-[15px] text-muted">Ya registrados:</span>
                       {matches.map((g) => (
                         <button key={g.id} type="button" className="btn btn-sm btn-plain" onClick={() => setGuestId(g.id)}>{g.name}</button>
                       ))}
@@ -177,9 +177,9 @@ export function NuevaReservaScreen({ roomId: presetRoom, checkIn: presetDate, gu
         <aside className="panel space-y-4 p-5 lg:sticky lg:top-6">
           <div>
             <p className="text-muted">{room ? `Habitación ${room.number}, ${plural(nights, 'noche', 'noches')}` : 'Elige una habitación'}</p>
-            <p className="font-display text-3xl font-bold tabular-nums">{money(total)}</p>
+            <p className="font-display text-5xl">{money(total)}</p>
             {room && (
-              <p className="text-sm text-muted">
+              <p className="text-[15px] text-muted">
                 {shortDate(checkIn)} a {shortDate(checkOut)}, incluye {Math.round(data.taxRate * 1000) / 10} % de impuestos
               </p>
             )}

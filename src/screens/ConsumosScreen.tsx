@@ -62,12 +62,12 @@ export function ConsumosScreen() {
                 <li key={p.id}>
                   <button
                     onClick={() => add(p.id, 1)}
-                    className={`flex h-full min-h-28 w-full flex-col justify-between gap-3 rounded-lg border bg-white p-4 text-left hover:border-emerald ${cart[p.id] ? 'border-emerald' : 'border-line'}`}
+                    className={`cut flex h-full min-h-32 w-full flex-col justify-between gap-3 p-5 text-left ${cart[p.id] ? 'bg-pine-deep text-white [&_.text-muted]:text-mint' : 'bg-white hover:bg-emerald-wash'}`}
                   >
-                    <span className="font-semibold">{p.name}</span>
+                    <span className="font-display text-2xl leading-tight">{p.name}</span>
                     <span className="flex w-full items-center justify-between">
                       <span className="text-muted tabular-nums">{money(p.price)}</span>
-                      {cart[p.id] ? <span className="cut grid size-7 place-items-center bg-emerald text-sm font-bold text-white">{cart[p.id]}</span>
+                      {cart[p.id] ? <span className="cut grid size-8 place-items-center bg-mint font-semibold text-pine-deep">{cart[p.id]}</span>
                         : <Plus size={20} className="text-emerald" aria-hidden />}
                     </span>
                   </button>
@@ -77,16 +77,16 @@ export function ConsumosScreen() {
           </div>
 
           <section id="cuenta" className="panel scroll-mt-20 p-5 lg:sticky lg:top-6">
-            <h2 className="mb-3 text-lg">Cuenta</h2>
+            <h2 className="mb-3 text-3xl">Cuenta</h2>
             {lines.length === 0 ? <p className="text-muted">Toca un producto para agregarlo.</p> : (
               <div className="space-y-5">
                 <ul className="divide-y divide-line border-y border-line">
                   {lines.map((l) => (
                     <li key={l.id} className="flex items-center gap-2 py-2">
                       <span className="min-w-0 flex-1">{l.name}</span>
-                      <button aria-label={`Quitar un ${l.name}`} className="grid size-10 place-items-center rounded-md hover:bg-ground" onClick={() => add(l.id, -1)}><Minus size={18} aria-hidden /></button>
-                      <span className="w-5 text-center font-semibold tabular-nums">{l.quantity}</span>
-                      <button aria-label={`Agregar un ${l.name}`} className="grid size-10 place-items-center rounded-md hover:bg-ground" onClick={() => add(l.id, 1)}><Plus size={18} aria-hidden /></button>
+                      <button aria-label={`Quitar un ${l.name}`} className="grid size-10 place-items-center hover:bg-emerald-wash" onClick={() => add(l.id, -1)}><Minus size={18} aria-hidden /></button>
+                      <span className="w-5 text-center font-medium tabular-nums">{l.quantity}</span>
+                      <button aria-label={`Agregar un ${l.name}`} className="grid size-10 place-items-center hover:bg-emerald-wash" onClick={() => add(l.id, 1)}><Plus size={18} aria-hidden /></button>
                       <span className="w-20 text-right tabular-nums">{money(l.price * l.quantity)}</span>
                     </li>
                   ))}

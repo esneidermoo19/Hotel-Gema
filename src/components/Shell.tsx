@@ -34,64 +34,43 @@ export function Shell({ path, onLogout, children }: { path: string; onLogout: ()
   const role = isAdmin ? 'Administración' : 'Recepción';
 
   return (
-    <div className="lg:grid lg:grid-cols-[232px_1fr]">
-      <aside className="sticky top-0 hidden h-dvh flex-col overflow-y-auto bg-pine text-white lg:flex">
-        <a href="#/hoy" className="flex items-center gap-3 px-5 pt-6 pb-5 font-display text-xl font-extrabold tracking-tight">
-          <Gem className="size-9" /> Hotel Gema
-        </a>
-        <button className="btn mx-4 mb-5 bg-[#a9ead0] text-pine-deep hover:bg-white" onClick={() => newReservation()}>
-          <Plus size={18} aria-hidden /> Nueva reserva
-        </button>
-        <nav aria-label="Principal" className="flex-1 space-y-0.5 px-3">
-          {items.map(({ path: p, label, icon: Icon }) => (
-            <a
-              key={p} href={`#/${p}`} aria-current={current === p ? 'page' : undefined}
-              className={`flex min-h-11 items-center gap-3 rounded-md px-3 font-medium ${
-                current === p ? 'bg-white text-pine' : 'text-white/85 hover:bg-pine-soft hover:text-white'
-              }`}
-            >
-              <Icon size={19} aria-hidden /> {label}
-            </a>
-          ))}
-        </nav>
-        <div className="flex items-center justify-between gap-2 border-t border-white/15 p-4">
-          <div className="min-w-0">
-            <p className="truncate font-semibold">{me.name}</p>
-            <p className="text-sm text-white/75">{role}</p>
-          </div>
-          <button onClick={onLogout} aria-label="Cerrar sesión" title="Cerrar sesión" className="grid size-11 shrink-0 place-items-center rounded-md hover:bg-pine-soft">
-            <LogOut size={19} aria-hidden />
-          </button>
-        </div>
-      </aside>
-
-      <div className="min-w-0">
-        <div className="sticky top-0 z-20 flex items-center justify-between bg-pine px-4 py-2 text-white lg:hidden">
-          <a href="#/hoy" className="flex min-h-11 items-center gap-2.5 font-display text-lg font-extrabold tracking-tight">
-            <Gem className="size-8" /> Hotel Gema
+    <>
+      <div className="sticky top-0 z-20 bg-pine-deep text-white lg:static">
+        <div className="mx-auto flex max-w-[1320px] items-center gap-x-6 px-4 py-2 sm:px-6 lg:flex-wrap lg:px-10 lg:pt-5 xl:flex-nowrap">
+          <a href="#/hoy" className="flex min-h-11 items-center gap-2.5 font-display text-2xl whitespace-nowrap focus-visible:outline-mint">
+            <Gem className="h-9" /> Hotel Gema
           </a>
-          <button className="btn btn-sm bg-[#a9ead0] text-pine-deep" onClick={() => newReservation()}>
+          <nav aria-label="Principal" className="hidden flex-1 gap-x-1 lg:order-last lg:flex lg:basis-full xl:order-none xl:basis-auto xl:justify-center">
+            {items.map(({ path: p, label }) => (
+              <a
+                key={p} href={`#/${p}`} aria-current={current === p ? 'page' : undefined}
+                className={`grid min-h-11 place-items-center px-2.5 focus-visible:outline-mint ${
+                  current === p ? 'cut bg-mint font-medium text-pine-deep' : 'text-white/85 hover:text-mint'
+                }`}
+              >
+                {label}
+              </a>
+            ))}
+          </nav>
+          <button className="btn btn-sm btn-mint ml-auto" onClick={() => newReservation()}>
             <Plus size={18} aria-hidden /> Reserva
           </button>
+          <button onClick={onLogout} aria-label={`Cerrar la sesión de ${me.name}`} title={`${me.name}, ${role}. Cerrar sesión`} className="-ml-4 hidden size-11 shrink-0 place-items-center text-white/85 hover:text-mint focus-visible:outline-mint lg:grid">
+            <LogOut size={20} aria-hidden />
+          </button>
         </div>
-        <main className="mx-auto max-w-[1240px] px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-9 lg:pb-12">{children}</main>
       </div>
 
-      <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
-        {items.filter((i) => TABS.includes(i.path)).map(({ path: p, label, icon: Icon }) => (
-          <a
-            key={p} href={`#/${p}`} aria-current={current === p ? 'page' : undefined}
-            className={`flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-semibold ${current === p ? 'text-emerald' : 'text-muted'}`}
-          >
-            <Icon size={22} strokeWidth={current === p ? 2.5 : 2} aria-hidden />
-            {label}
+      <main className="mx-auto max-w-[1320px] px-4 pb-28 sm:px-6 lg:px-10 lg:pb-16">{children}</main>
+
+      <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 bg-pine-deep pb-[env(safe-area-inset-bottom)] text-white lg:hidden">
+        {items.filter((i) => TABS.includes(i.path)).map((i) => (
+          <a key={i.path} href={`#/${i.path}`} aria-current={current === i.path ? 'page' : undefined} className={TAB}>
+            <TabIcon icon={i.icon} active={current === i.path} /> {i.label}
           </a>
         ))}
-        <button
-          onClick={() => setMenuOpen(true)}
-          className={`flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-semibold ${TABS.includes(current) ? 'text-muted' : 'text-emerald'}`}
-        >
-          <Menu size={22} aria-hidden /> Más
+        <button onClick={() => setMenuOpen(true)} className={TAB}>
+          <TabIcon icon={Menu} active={!TABS.includes(current)} /> Más
         </button>
       </nav>
 
@@ -101,19 +80,27 @@ export function Shell({ path, onLogout, children }: { path: string; onLogout: ()
           <ul className="divide-y divide-line">
             {items.filter((i) => !TABS.includes(i.path)).map(({ path: p, label, icon: Icon }) => (
               <li key={p}>
-                <a href={`#/${p}`} onClick={() => setMenuOpen(false)} className="flex min-h-13 items-center gap-3 font-semibold">
+                <a href={`#/${p}`} onClick={() => setMenuOpen(false)} className="flex min-h-13 items-center gap-3 font-medium">
                   <Icon size={20} className="text-emerald" aria-hidden /> {label}
                 </a>
               </li>
             ))}
             <li>
-              <button onClick={onLogout} className="flex min-h-13 w-full items-center gap-3 font-semibold text-ruby">
+              <button onClick={onLogout} className="flex min-h-13 w-full items-center gap-3 font-medium text-ruby">
                 <LogOut size={20} aria-hidden /> Cerrar sesión
               </button>
             </li>
           </ul>
         </Modal>
       )}
-    </div>
+    </>
   );
 }
+
+const TAB = 'flex min-h-17 flex-col items-center justify-center gap-0.5 text-[13px] focus-visible:-outline-offset-4 focus-visible:outline-mint';
+
+const TabIcon = ({ icon: Icon, active }: { icon: LucideIcon; active: boolean }) => (
+  <span className={`cut grid h-8 w-12 place-items-center ${active ? 'bg-mint text-pine-deep' : 'text-white/85'}`}>
+    <Icon size={21} aria-hidden />
+  </span>
+);

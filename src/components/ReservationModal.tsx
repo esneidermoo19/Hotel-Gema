@@ -18,9 +18,9 @@ export function ReservationModal({ id, onClose }: { id: string; onClose: () => v
   return (
     <Modal title={r.code} onClose={onClose}>
       <div className="mb-5 flex items-start gap-4">
-        <RoomTag number={r.room_number} size="lg" />
+        <RoomTag number={r.room_number} status={r.status} className="w-17" />
         <div className="min-w-0">
-          <h3 className="text-xl leading-tight break-words">{r.guest_name}</h3>
+          <h3 className="text-3xl leading-none break-words">{r.guest_name}</h3>
           <p className="mt-1 mb-2 text-muted">
             {r.room_type}, {plural(r.adults, 'adulto', 'adultos')}
             {r.children > 0 && ` y ${plural(r.children, 'niño', 'niños')}`}
@@ -83,7 +83,7 @@ function Detail({ r, setView, onClose }: { r: Reservation; setView: (v: View) =>
                 {c.items.map((i) => `${i.quantity} × ${i.name}`).join(', ')}
                 {isAdmin && r.status === 'en_casa' && (
                   <button
-                    className="ml-2 font-semibold text-ruby underline" disabled={busy}
+                    className="ml-2 font-medium text-ruby underline" disabled={busy}
                     onClick={() => run(() => api('POST', `/admin/charges/${c.id}/void`), 'Consumo anulado')}
                   >
                     Anular
@@ -100,7 +100,7 @@ function Detail({ r, setView, onClose }: { r: Reservation; setView: (v: View) =>
         <Line strong label={r.balance === 0 ? 'Cuenta saldada' : balanceLabel(r.balance)} value={money(Math.abs(r.balance))} />
       </dl>
 
-      {r.notes && <p className="rounded-md bg-topaz-wash px-4 py-3">{r.notes}</p>}
+      {r.notes && <p className=" cut bg-topaz-wash px-4 py-3">{r.notes}</p>}
       <ErrorNote>{error}</ErrorNote>
       {canArrive && state !== 'libre' && (
         <p className="text-muted">
@@ -199,7 +199,7 @@ function CheckOutForm({ r, onDone, onBack }: { r: Reservation; onDone: () => voi
   return (
     <form onSubmit={submit} className="space-y-5">
       {r.check_out > data.today && (
-        <p className="rounded-md bg-topaz-wash px-4 py-3">
+        <p className=" cut bg-topaz-wash px-4 py-3">
           La salida estaba prevista para el {longDate(r.check_out)}. Se cobra la estancia completa; si no corresponde, vuelve y cambia la fecha de salida primero.
         </p>
       )}

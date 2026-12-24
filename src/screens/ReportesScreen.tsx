@@ -31,7 +31,7 @@ export function ReportesScreen() {
     <>
       <PageHeader title="Reportes" subtitle="Según las reservas confirmadas y los consumos, sin impuestos">
         <button className="btn btn-plain px-3" aria-label="Mes anterior" disabled={month <= months[0]} onClick={() => setMonth(previousMonth(month))}><ChevronLeft size={20} aria-hidden /></button>
-        <span className="min-w-40 text-center font-display text-lg font-bold">{title[0].toUpperCase() + title.slice(1)}</span>
+        <span className="min-w-40 text-center font-display text-2xl">{title[0].toUpperCase() + title.slice(1)}</span>
         <button className="btn btn-plain px-3" aria-label="Mes siguiente" disabled={month >= thisMonth} onClick={() => setMonth(nextMonth(month))}><ChevronRight size={20} aria-hidden /></button>
       </PageHeader>
 
@@ -44,7 +44,7 @@ export function ReportesScreen() {
 
       <div className="grid items-start gap-6 lg:grid-cols-[2fr_1fr]">
         <section className="panel p-5">
-          <h2 className="text-lg">Ocupación por mes</h2>
+          <h2 className="text-3xl">Ocupación por mes</h2>
           <p className="mb-5 text-muted">Toca un mes para ver su detalle.</p>
           <div className="relative">
             <div aria-hidden className="absolute inset-x-0 top-0 h-52">
@@ -55,16 +55,16 @@ export function ReportesScreen() {
                 <button
                   key={m.month} onClick={() => setMonth(m.month)} aria-pressed={m.month === month}
                   aria-label={`${monthName(m.month)}: ${percent(m.occupancy)} de ocupación`}
-                  className="group relative flex-1 text-center text-xs text-muted sm:text-sm"
+                  className="group relative flex-1 text-center text-xs text-muted sm:text-[15px]"
                 >
                   <span className="flex h-52 items-end justify-center border-b border-muted">
                     <span
-                      className={`w-full max-w-6 rounded-t-[4px] ${m.month === month ? 'bg-pine' : 'bg-[#4fae8f] group-hover:bg-emerald'}`}
+                      className={`w-full max-w-6 ${m.month === month ? 'bg-pine' : 'bg-[#4fae8f] group-hover:bg-emerald'}`}
                       style={{ height: `${m.occupancy * 100}%` }}
                     />
                   </span>
                   <span className={`mt-1.5 block ${m.month === month ? 'font-bold text-ink' : ''}`}>{monthShort(m.month)}</span>
-                  <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 rounded bg-ink px-2 py-1 whitespace-nowrap text-white group-hover:block group-focus-visible:block">
+                  <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 bg-ink px-2 py-1 whitespace-nowrap text-white group-hover:block group-focus-visible:block">
                     {percent(m.occupancy)}, {money(m.lodging)}
                   </span>
                 </button>
@@ -72,7 +72,7 @@ export function ReportesScreen() {
             </div>
           </div>
           <details className="mt-4">
-            <summary className="py-2 font-semibold text-emerald">Ver en tabla</summary>
+            <summary className="py-2 font-medium text-emerald">Ver en tabla</summary>
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead><tr>{['Mes', 'Ocupación', 'Alojamiento', 'ADR', 'RevPAR'].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
@@ -90,13 +90,13 @@ export function ReportesScreen() {
         </section>
 
         <section className="panel p-5">
-          <h2 className="text-lg">De dónde llegan</h2>
+          <h2 className="text-3xl">De dónde llegan</h2>
           <p className="mb-5 text-muted">{plural(arrivals.length, 'reserva', 'reservas')} con llegada en el mes</p>
           <ul className="space-y-4">
             {origins.map((o) => (
               <li key={o.origin}>
-                <p className="mb-1 flex justify-between"><span>{o.origin}</span><span className="font-semibold tabular-nums">{o.count}</span></p>
-                <div className="h-2.5"><div className="h-full rounded-r-[4px] bg-emerald" style={{ width: `${(o.count / origins[0].count) * 100}%` }} /></div>
+                <p className="mb-1 flex justify-between"><span>{o.origin}</span><span className="font-medium tabular-nums">{o.count}</span></p>
+                <div className="h-2.5"><div className="h-full bg-emerald" style={{ width: `${(o.count / origins[0].count) * 100}%` }} /></div>
               </li>
             ))}
           </ul>
@@ -108,8 +108,8 @@ export function ReportesScreen() {
 
 const Stat = ({ label, value, note }: { label: string; value: string; note: string }) => (
   <div>
-    <dt className="font-semibold">{label}</dt>
-    <dd className="font-display text-3xl font-extrabold sm:text-4xl tracking-tight tabular-nums">{value}</dd>
-    <dd className="text-sm text-muted">{note}</dd>
+    <dt className="font-medium">{label}</dt>
+    <dd className="font-display text-4xl sm:text-6xl">{value}</dd>
+    <dd className="text-[15px] text-muted">{note}</dd>
   </div>
 );

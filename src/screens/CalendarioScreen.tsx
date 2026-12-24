@@ -38,15 +38,15 @@ export function CalendarioScreen() {
         </div>
       )}
 
-      <div className="panel overflow-x-auto overscroll-x-contain">
+      <div className="panel">
         {rooms.length === 0 ? <Empty>Todavía no hay habitaciones activas.</Empty> : (
-          <div className="min-w-[820px]">
+          <div className="overflow-x-auto overscroll-x-contain"><div className="min-w-[880px]">
             <div className="flex border-b border-line">
               <div className="sticky left-0 z-10 w-20 shrink-0 border-r border-line bg-white lg:w-52" />
               {days.map((d) => (
-                <div key={d} className={`flex-1 py-2 text-center text-sm ${d === data.today ? 'bg-emerald-wash font-bold text-pine' : 'text-muted'}`}>
+                <div key={d} className={`flex-1 py-2 text-center text-[15px] ${d === data.today ? 'bg-mint font-medium text-pine-deep' : 'text-muted'}`}>
                   <span className="block">{weekday(d)}</span>
-                  <span className="font-display text-base font-bold text-ink tabular-nums">{Number(d.slice(8))}</span>
+                  <span className="font-display text-2xl leading-none text-ink">{Number(d.slice(8))}</span>
                 </div>
               ))}
             </div>
@@ -54,7 +54,7 @@ export function CalendarioScreen() {
               <div key={room.id} className="flex border-b border-line last:border-0">
                 <div className="sticky left-0 z-10 flex w-20 shrink-0 items-center gap-3 border-r border-line bg-white px-4 py-2 lg:w-52">
                   <RoomTag number={room.number} state={roomState(room, data.reservations)} />
-                  <span className="hidden min-w-0 truncate text-sm lg:block">{room.type}</span>
+                  <span className="hidden min-w-0 truncate text-[15px] lg:block">{room.type}</span>
                 </div>
                 <div className="relative flex flex-1">
                   {days.map((d) => (
@@ -76,7 +76,7 @@ export function CalendarioScreen() {
                           key={r.id} onClick={() => openReservation(r.id)}
                           aria-label={`${r.guest_name}, ${statusLabel(r.status)}, del ${shortDate(r.check_in)} al ${shortDate(r.check_out)}`}
                           title={`${r.guest_name}, ${statusLabel(r.status).toLowerCase()}`}
-                          className={`stay absolute inset-y-2.5 truncate px-3.5 text-left text-sm font-semibold hover:brightness-110 ${BARS[r.status]}`}
+                          className={`stay absolute inset-y-2.5 truncate px-3.5 text-left text-[15px] font-medium hover:brightness-110 ${BARS[r.status]}`}
                           style={{ left: `calc(${(from / DAYS) * 100}% + 1px)`, width: `calc(${((to - from) / DAYS) * 100}% - 2px)` }}
                         >
                           {r.guest_name}
@@ -86,15 +86,15 @@ export function CalendarioScreen() {
                 </div>
               </div>
             ))}
-          </div>
+          </div></div>
         )}
       </div>
-      <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+      <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-[15px]">
         {(Object.keys(BARS) as ReservationStatus[]).map((s) => (
           <li key={s} className="flex items-center gap-2"><span className={`stay h-3.5 w-7 ${BARS[s]}`} />{statusLabel(s)}</li>
         ))}
       </ul>
-      <p className="mt-2 text-sm text-muted">Toca un día vacío para reservar esa habitación.</p>
+      <p className="mt-2 text-[15px] text-muted">Toca un día vacío para reservar esa habitación.</p>
     </>
   );
 }

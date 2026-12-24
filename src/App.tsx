@@ -149,7 +149,7 @@ function Hotel({ onLeave }: { onLeave: (message: string | null) => Promise<void>
       {openId && <ReservationModal key={openId} id={openId} onClose={() => setOpenId(null)} />}
       <div role="status" className="pointer-events-none fixed inset-x-4 bottom-24 z-50 flex justify-center lg:bottom-8">
         {toast && (
-          <p key={toast.id} className="sheet rounded-md bg-ink px-4 py-3 font-medium text-white shadow-lg">{toast.text}</p>
+          <p key={toast.id} className="sheet cut bg-mint px-5 py-3 font-medium text-pine-deep">{toast.text}</p>
         )}
       </div>
     </HotelProvider>
@@ -161,10 +161,10 @@ const Centered = ({ children }: { children: React.ReactNode }) => (
 );
 
 const Loading = () => (
-  <div role="status" className="grid min-h-dvh place-items-center">
+  <div role="status" className="grid min-h-dvh place-items-center bg-pine-deep text-white">
     <div className="text-center">
-      <Gem className="mx-auto size-14 animate-pulse" />
-      <p className="mt-3 text-muted">Abriendo Hotel Gema…</p>
+      <Gem className="mx-auto h-20 animate-pulse" />
+      <p className="mt-4 font-display text-2xl">Abriendo Hotel Gema…</p>
     </div>
   </div>
 );

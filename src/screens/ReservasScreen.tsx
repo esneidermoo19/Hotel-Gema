@@ -43,31 +43,31 @@ export function ReservasScreen() {
         {!q && <Choices label="Estado" value={filter} onChange={setFilter} options={FILTERS} />}
       </div>
 
-      <div className="panel overflow-hidden">
+      <div className="panel">
         {list.length === 0 ? (
           <Empty>
             {q ? `Nada coincide con “${query.trim()}”.` : 'No hay reservas en este estado.'}{' '}
             <button className="btn-link" onClick={() => newReservation()}>Crear una reserva</button>
           </Empty>
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="trays">
             {list.map((r) => (
               <li key={r.id}>
                 <button
                   onClick={() => openReservation(r.id)}
-                  className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-3 text-left hover:bg-ground md:grid-cols-[auto_1.6fr_1.2fr_1fr_120px_120px]"
+                  className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-3 text-left hover:bg-emerald-wash md:grid-cols-[auto_1.6fr_1.2fr_1fr_120px_120px]"
                 >
-                  <RoomTag number={r.room_number} />
+                  <RoomTag number={r.room_number} status={r.status} />
                   <span className="min-w-0">
-                    <span className="block truncate font-semibold">{r.guest_name}</span>
-                    <span className="text-sm text-muted">{r.code}<span className="md:hidden">, {shortDate(r.check_in)} a {shortDate(r.check_out)}</span></span>
+                    <span className="block truncate font-medium">{r.guest_name}</span>
+                    <span className="text-[15px] text-muted">{r.code}<span className="md:hidden">, {shortDate(r.check_in)} a {shortDate(r.check_out)}</span></span>
                   </span>
                   <span className="hidden md:block">{shortDate(r.check_in)} a {shortDate(r.check_out)}</span>
                   <span className="hidden text-muted md:block">{r.origin}</span>
                   <span className="hidden md:block"><StatusPill status={r.status} /></span>
                   <span className="text-right">
-                    <span className="block font-semibold tabular-nums">{money(r.total)}</span>
-                    <span className="hidden text-sm text-muted md:block">{r.balance > 0 && isActive(r) ? `Debe ${money(r.balance)}` : ''}</span>
+                    <span className="block font-medium tabular-nums">{money(r.total)}</span>
+                    <span className="hidden text-[15px] text-muted md:block">{r.balance > 0 && isActive(r) ? `Debe ${money(r.balance)}` : ''}</span>
                     <span className="md:hidden"><StatusPill status={r.status} /></span>
                   </span>
                 </button>

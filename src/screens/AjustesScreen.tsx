@@ -34,7 +34,7 @@ function Section({ intro, action, onAction, children }: { intro: string; action?
         <p className="max-w-[60ch] text-muted">{intro}</p>
         {action && <button className="btn btn-primary" onClick={onAction}><Plus size={18} aria-hidden /> {action}</button>}
       </div>
-      <div className="panel overflow-hidden">{children}</div>
+      <div className="panel">{children}</div>
     </section>
   );
 }
@@ -55,13 +55,13 @@ function useList<T>(path: string) {
 }
 
 const Row = ({ onClick, children }: { onClick: () => void; children: ReactNode }) => (
-  <li><button onClick={onClick} className="flex w-full items-center gap-4 px-5 py-3 text-left hover:bg-ground">{children}</button></li>
+  <li><button onClick={onClick} className="flex w-full items-center gap-4 px-5 py-3 text-left hover:bg-emerald-wash">{children}</button></li>
 );
 const Inactive = () => <Pill className="bg-ground text-muted">Desactivada</Pill>;
 
 function ActiveBox({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
-    <label className="flex min-h-11 items-center gap-3 font-semibold">
+    <label className="flex min-h-11 items-center gap-3 font-medium">
       <input type="checkbox" className="size-5 accent-emerald" checked={checked} onChange={(e) => onChange(e.target.checked)} /> {label}
     </label>
   );
@@ -77,16 +77,16 @@ function Users() {
   return (
     <Section intro="Quién puede entrar. Recepción no ve Ajustes ni puede dar descuentos o anular cobros." action="Agregar usuario" onAction={() => setEditing('new')}>
       {error ? <ErrorNote>{error}</ErrorNote> : !list ? <Empty>Cargando…</Empty> : (
-        <ul className="divide-y divide-line">
+        <ul className="trays">
           {list.map((u) => (
             <Row key={u.id} onClick={() => setEditing(u)}>
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold">{u.name}{u.id === me.id && ' (tú)'}</span>
-                <span className="block truncate text-sm text-muted">{u.email}</span>
+                <span className="block truncate font-medium">{u.name}{u.id === me.id && ' (tú)'}</span>
+                <span className="block truncate text-[15px] text-muted">{u.email}</span>
               </span>
               <span className="text-right">
-                <span className={`block ${u.role ? '' : 'font-semibold text-ruby'}`}>{ROLES.find((r) => r.value === u.role)?.label ?? 'Sin acceso'}</span>
-                <span className="text-sm text-muted">{u.last_sign_in_at ? `Entró ${dateTime(u.last_sign_in_at, data.timeZone)}` : 'Nunca ha entrado'}</span>
+                <span className={`block ${u.role ? '' : 'font-medium text-ruby'}`}>{ROLES.find((r) => r.value === u.role)?.label ?? 'Sin acceso'}</span>
+                <span className="text-[15px] text-muted">{u.last_sign_in_at ? `Entró ${dateTime(u.last_sign_in_at, data.timeZone)}` : 'Nunca ha entrado'}</span>
               </span>
             </Row>
           ))}
@@ -144,16 +144,16 @@ function Rooms() {
   return (
     <Section intro="Un cambio de tarifa se aplica a las reservas nuevas; las ya creadas conservan su precio." action="Agregar habitación" onAction={() => setEditing('new')}>
       {data.rooms.length === 0 ? <Empty>Agrega tu primera habitación para empezar a reservar.</Empty> : (
-        <ul className="divide-y divide-line">
+        <ul className="trays">
           {data.rooms.map((r) => (
             <Row key={r.id} onClick={() => setEditing(r)}>
               <RoomTag number={r.number} />
               <span className="min-w-0 flex-1">
-                <span className="block font-semibold">{r.type}</span>
-                <span className="text-sm text-muted">Piso {r.floor}, hasta {plural(r.capacity, 'persona', 'personas')}</span>
+                <span className="block font-medium">{r.type}</span>
+                <span className="text-[15px] text-muted">Piso {r.floor}, hasta {plural(r.capacity, 'persona', 'personas')}</span>
               </span>
               {!r.active && <Inactive />}
-              <span className="font-semibold tabular-nums">{money(r.rate)}</span>
+              <span className="font-medium tabular-nums">{money(r.rate)}</span>
             </Row>
           ))}
         </ul>
@@ -201,12 +201,12 @@ function Products() {
   return (
     <Section intro="Lo que se vende en Consumos. Los precios van sin impuestos." action="Agregar producto" onAction={() => setEditing('new')}>
       {data.products.length === 0 ? <Empty>Todavía no hay productos.</Empty> : (
-        <ul className="divide-y divide-line">
+        <ul className="trays">
           {data.products.map((p) => (
             <Row key={p.id} onClick={() => setEditing(p)}>
-              <span className="min-w-0 flex-1"><span className="block font-semibold">{p.name}</span><span className="text-sm text-muted">{p.category}</span></span>
+              <span className="min-w-0 flex-1"><span className="block font-medium">{p.name}</span><span className="text-[15px] text-muted">{p.category}</span></span>
               {!p.active && <Pill className="bg-ground text-muted">No se vende</Pill>}
-              <span className="font-semibold tabular-nums">{money(p.price)}</span>
+              <span className="font-medium tabular-nums">{money(p.price)}</span>
             </Row>
           ))}
         </ul>
@@ -251,11 +251,11 @@ function ActivityLog() {
   return (
     <Section intro="Últimas 200 acciones sensibles: descuentos, anulaciones, cancelaciones, tarifas, usuarios y cierres.">
       {error ? <ErrorNote>{error}</ErrorNote> : !list ? <Empty>Cargando…</Empty> : list.length === 0 ? <Empty>Todavía no hay actividad.</Empty> : (
-        <ul className="divide-y divide-line">
+        <ul className="trays">
           {list.map((a) => (
             <li key={a.id} className="flex flex-wrap justify-between gap-x-4 px-5 py-3">
               <p><strong>{a.action}</strong>{a.detail && ` (${a.detail})`}</p>
-              <p className="text-sm text-muted">{a.actor}, {dateTime(a.created_at, data.timeZone)}</p>
+              <p className="text-[15px] text-muted">{a.actor}, {dateTime(a.created_at, data.timeZone)}</p>
             </li>
           ))}
         </ul>

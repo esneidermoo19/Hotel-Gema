@@ -30,19 +30,19 @@ export function HuespedesScreen() {
         className="input mb-4 max-w-md" type="search" aria-label="Buscar huéspedes" placeholder="Buscar por nombre, documento, correo o teléfono"
         value={query} onChange={(e) => setQuery(e.target.value)}
       />
-      <div className="panel overflow-hidden">
+      <div className="panel">
         {list.length === 0 ? (
           <Empty>{q ? `Nadie coincide con “${query.trim()}”.` : 'Los huéspedes aparecen aquí al crear su primera reserva.'}</Empty>
         ) : (
-          <ul className="divide-y divide-line">
+          <ul className="trays">
             {list.map((g) => {
               const stays = data.reservations.filter((r) => r.guest_id === g.id && (r.status === 'finalizada' || r.status === 'en_casa')).length;
               return (
                 <li key={g.id}>
-                  <button onClick={() => setOpenId(g.id)} className="flex w-full items-center gap-4 px-4 py-3 text-left hover:bg-ground">
+                  <button onClick={() => setOpenId(g.id)} className="flex w-full items-center gap-4 px-4 py-3 text-left hover:bg-emerald-wash">
                     <span className="min-w-0 flex-1 md:grid md:grid-cols-[1.4fr_1fr_1fr] md:items-center md:gap-4">
-                      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"><span className="font-semibold">{g.name}</span><TagPill tag={g.tag} /></span>
-                      <span className="block truncate text-sm text-muted md:text-[15px]">{g.phone || g.email || 'Sin contacto'}</span>
+                      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"><span className="font-medium">{g.name}</span><TagPill tag={g.tag} /></span>
+                      <span className="block truncate text-[15px] text-muted md:text-[15px]">{g.phone || g.email || 'Sin contacto'}</span>
                       <span className="hidden text-muted md:block">{stays ? plural(stays, 'estancia', 'estancias') : 'Aún no se ha alojado'}</span>
                     </span>
                     <ChevronRight size={18} className="shrink-0 text-muted" aria-hidden />
@@ -92,7 +92,7 @@ function GuestModal({ guest, onClose }: { guest: Guest; onClose: () => void }) {
       {stays.length > 0 && (
         <section className="mt-7">
           <h3 className="mb-1">Reservas</h3>
-          <ul className="divide-y divide-line">
+          <ul className="trays">
             {stays.map((r) => (
               <li key={r.id}>
                 <button className="flex min-h-12 w-full items-center justify-between gap-3 text-left hover:text-emerald" onClick={() => { onClose(); openReservation(r.id); }}>

@@ -27,14 +27,14 @@ export function CajaScreen() {
       </PageHeader>
 
       <dl className="panel mb-6 grid grid-cols-2 divide-line max-md:[&>div:nth-child(-n+2)]:border-b max-md:[&>div:nth-child(odd)]:border-r md:grid-cols-4 md:divide-x [&>div]:border-line [&>div]:px-5 [&>div]:py-4">
-        <div className="bg-emerald-wash">
-          <dt className="text-sm">Efectivo en caja</dt>
-          <dd className="font-display text-2xl font-bold tabular-nums">{money(expected)}</dd>
+        <div className="bg-mint">
+          <dt className="text-[15px]">Efectivo en caja</dt>
+          <dd className="font-display text-3xl lg:text-4xl">{money(expected)}</dd>
         </div>
         {METHODS.map((m) => (
           <div key={m.value}>
-            <dt className="text-sm text-muted">{m.value === 'efectivo' ? 'Cobrado en efectivo' : m.label}</dt>
-            <dd className="font-display text-2xl font-bold tabular-nums">{money(sum(m.value))}</dd>
+            <dt className="text-[15px] text-muted">{m.value === 'efectivo' ? 'Cobrado en efectivo' : m.label}</dt>
+            <dd className="font-display text-3xl lg:text-4xl">{money(sum(m.value))}</dd>
           </div>
         ))}
       </dl>
@@ -46,19 +46,19 @@ export function CajaScreen() {
         />
       </div>
 
-      <div className="panel overflow-hidden">
+      <div className="panel">
         {tab === 'cierres' ? (
           data.closures.length === 0 ? <Empty>Todavía no se ha cerrado ningún turno.</Empty> : (
-            <ul className="divide-y divide-line">
+            <ul className="trays">
               {data.closures.map((c) => (
                 <li key={c.id} className="flex items-start justify-between gap-4 px-5 py-3">
                   <div className="min-w-0">
-                    <p className="font-semibold">{dateTime(c.closed_at, data.timeZone)}, {c.closed_by}</p>
-                    <p className="text-sm text-muted">
+                    <p className="font-medium">{dateTime(c.closed_at, data.timeZone)}, {c.closed_by}</p>
+                    <p className="text-[15px] text-muted">
                       Esperado {money(c.opening_cash + c.cash_sales)}, contado {money(c.counted_cash)}{c.notes && `. ${c.notes}`}
                     </p>
                   </div>
-                  <p className={`font-semibold whitespace-nowrap tabular-nums ${c.difference === 0 ? 'text-emerald' : 'text-ruby'}`}>
+                  <p className={`font-medium whitespace-nowrap tabular-nums ${c.difference === 0 ? 'text-emerald' : 'text-ruby'}`}>
                     {c.difference === 0 ? 'Cuadrado' : c.difference > 0 ? `Sobran ${money(c.difference)}` : `Faltan ${money(-c.difference)}`}
                   </p>
                 </li>
@@ -66,22 +66,22 @@ export function CajaScreen() {
             </ul>
           )
         ) : list.length === 0 ? <Empty>Los pagos aparecerán aquí al cobrar una reserva o un consumo.</Empty> : (
-          <ul className="divide-y divide-line">
+          <ul className="trays">
             {list.slice(0, 200).map((p) => {
               const guest = data.reservations.find((r) => r.id === p.reservation_id);
               return (
                 <li key={p.id} className="flex items-center gap-4 px-5 py-3">
                   <div className={`min-w-0 flex-1 ${p.void_reason ? 'text-muted' : ''}`}>
-                    <p className={`font-semibold ${p.void_reason ? 'line-through' : ''}`}>
+                    <p className={`font-medium ${p.void_reason ? 'line-through' : ''}`}>
                       {guest ? <button className="text-left hover:text-emerald hover:underline" onClick={() => openReservation(guest.id)}>{p.concept}, {guest.guest_name}</button> : p.concept}
                     </p>
-                    <p className="text-sm text-muted">{p.folio}, {dateTime(p.created_at, data.timeZone)}, {methodLabel(p.method).toLowerCase()}, {p.created_by}</p>
-                    {p.void_reason && <p className="text-sm text-ruby">Anulado: {p.void_reason}</p>}
+                    <p className="text-[15px] text-muted">{p.folio}, {dateTime(p.created_at, data.timeZone)}, {methodLabel(p.method).toLowerCase()}, {p.created_by}</p>
+                    {p.void_reason && <p className="text-[15px] text-ruby">Anulado: {p.void_reason}</p>}
                   </div>
                   <div className="text-right">
-                    <p className={`font-semibold tabular-nums ${p.void_reason ? 'text-muted line-through' : ''}`}>{money(p.amount)}</p>
+                    <p className={`font-medium tabular-nums ${p.void_reason ? 'text-muted line-through' : ''}`}>{money(p.amount)}</p>
                     {isAdmin && !p.void_reason && !p.closure_id && (
-                      <button className="min-h-8 text-sm font-semibold text-ruby hover:underline" onClick={() => setVoiding(p)}>Anular</button>
+                      <button className="min-h-8 text-[15px] font-medium text-ruby hover:underline" onClick={() => setVoiding(p)}>Anular</button>
                     )}
                   </div>
                 </li>
@@ -90,7 +90,7 @@ export function CajaScreen() {
           </ul>
         )}
       </div>
-      {tab === 'pagos' && list.length > 200 && <p className="mt-3 text-sm text-muted">Se muestran los 200 pagos más recientes.</p>}
+      {tab === 'pagos' && list.length > 200 && <p className="mt-3 text-[15px] text-muted">Se muestran los 200 pagos más recientes.</p>}
 
       {closing && <CloseShift expected={expected} opening={opening} cash={sum('efectivo')} onClose={() => setClosing(false)} />}
       {voiding && <VoidPayment payment={voiding} onClose={() => setVoiding(null)} />}

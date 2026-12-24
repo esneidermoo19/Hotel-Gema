@@ -1,6 +1,6 @@
 import { ChevronRight, Plus } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { ErrorNote, Field, Modal, PageHeader, Pill, RoomTag } from '../components/ui';
+import { ErrorNote, Field, Modal, Pill, RoomTag } from '../components/ui';
 import { api } from '../lib/api';
 import { useAction, useHotel } from '../lib/context';
 import { longDate, money, plural, shortDate } from '../lib/format';
@@ -12,35 +12,49 @@ export function HoyScreen() {
   const { arrivals, departures } = dayLists(data);
   const rooms = data.rooms.filter((r) => r.active).map((room) => ({ room, state: roomState(room, data.reservations) }));
   const count = (state: RoomState) => rooms.filter((r) => r.state === state).length;
+  const floors = [...new Set(rooms.map((r) => r.room.floor))].sort((a, b) => b - a);
   const legend: [RoomState, string, string][] = [
-    ['libre', 'bg-emerald', 'listas'],
-    ['ocupada', 'bg-sapphire', 'ocupadas'],
-    ['sucia', 'bg-[#f2b84b]', 'por limpiar'],
-    ['mantenimiento', 'bg-ruby', 'en mantenimiento'],
+    ['libre', 'text-[#5cc9a2]', 'listas'],
+    ['ocupada', 'text-[#8fb0ff]', 'ocupadas'],
+    ['sucia', 'text-[#f4b02e]', 'por limpiar'],
+    ['mantenimiento', 'text-[#ff8ba5]', 'en mantenimiento'],
   ];
-  const date = longDate(data.today);
+  const [day, date] = longDate(data.today).split(', ');
 
   return (
     <>
-      <PageHeader title={date[0].toUpperCase() + date.slice(1)} />
-
-      <section aria-label="Habitaciones ahora" className="mb-8">
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(64px,1fr))] justify-items-start gap-3">
-          {rooms.map(({ room, state }) => {
-            const stay = data.reservations.find((r) => r.room_id === room.id && r.status === 'en_casa');
-            return <TagButton key={room.id} number={room.number} state={state} stay={stay} roomId={room.id} />;
-          })}
+      <section aria-label="Habitaciones ahora" className="case mb-9 grid items-center gap-x-12 gap-y-7 pt-5 pb-10 lg:grid-cols-[1fr_1.35fr] lg:pt-6 lg:pb-14">
+        <div>
+          <h1 className="text-[44px] leading-[0.95] lg:text-[76px]">
+            {day[0].toUpperCase() + day.slice(1)}
+            <span className="block text-[24px] leading-tight text-mint lg:mt-2 lg:text-[34px]">{date}</span>
+          </h1>
+          <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-1 lg:mt-10 lg:block lg:space-y-1">
+            {legend.map(([state, color, label]) => (
+              <li key={state} className="flex items-baseline gap-2 lg:text-xl">
+                <span className={`font-display text-2xl lg:w-12 lg:text-5xl ${color}`}>{count(state)}</span> {label}
+              </li>
+            ))}
+          </ul>
         </div>
-        <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1">
-          {legend.map(([state, color, label]) => (
-            <li key={state} className="flex items-center gap-2">
-              <span className={`cut size-3.5 ${color}`} /> <strong className="tabular-nums">{count(state)}</strong> {label}
-            </li>
+        {/* El hotel en alzado: cada piso es una hilera y el último queda arriba. */}
+        <div className="space-y-2 lg:space-y-3">
+          {floors.map((floor) => (
+            <ul key={floor} aria-label={`Piso ${floor}`} className="flex flex-wrap justify-center gap-2 lg:gap-3">
+              {rooms.filter((r) => r.room.floor === floor).map(({ room, state }) => (
+                <li key={room.id}>
+                  <Window
+                    number={room.number} state={state} roomId={room.id}
+                    stay={data.reservations.find((r) => r.room_id === room.id && r.status === 'en_casa')}
+                  />
+                </li>
+              ))}
+            </ul>
           ))}
-        </ul>
+        </div>
       </section>
 
-      <div className="grid items-start gap-6 lg:grid-cols-3">
+      <div className="grid items-start gap-9 lg:grid-cols-3">
         <DayList
           title="Llegadas" items={arrivals}
           empty={<>No quedan llegadas por hoy. <button className="btn-link" onClick={() => newReservation()}>Crear una reserva</button></>}
@@ -59,7 +73,7 @@ export function HoyScreen() {
   );
 }
 
-function TagButton({ number, state, stay, roomId }: { number: string; state: RoomState; stay?: Reservation; roomId: string }) {
+function Window({ number, state, stay, roomId }: { number: string; state: RoomState; stay?: Reservation; roomId: string }) {
   const { openReservation, newReservation, data } = useHotel();
   const label = { libre: 'lista, crear reserva', ocupada: `ocupada por ${stay?.guest_name}`, sucia: 'por limpiar', mantenimiento: 'en mantenimiento' }[state];
   return (
@@ -70,9 +84,9 @@ function TagButton({ number, state, stay, roomId }: { number: string; state: Roo
         else if (state === 'libre') newReservation({ roomId, checkIn: data.today });
         else window.location.hash = '/habitaciones';
       }}
-      className="rounded-xl hover:brightness-110"
+      className="block transition-transform hover:-translate-y-1 focus-visible:outline-mint"
     >
-      <RoomTag number={number} state={state} size="lg" />
+      <RoomTag number={number} state={state} className="w-15 lg:w-[88px]" />
     </button>
   );
 }
@@ -82,21 +96,21 @@ function DayList({ title, items, empty, note }: {
 }) {
   const { openReservation } = useHotel();
   return (
-    <section className="panel">
-      <h2 className="flex items-baseline justify-between px-5 pt-4 pb-3 text-lg">
-        {title} <span className="text-muted tabular-nums">{items.length}</span>
+    <section>
+      <h2 className="mb-3 flex items-baseline justify-between text-3xl">
+        {title} <span className="text-emerald">{items.length}</span>
       </h2>
       {items.length === 0 ? (
-        <p className="border-t border-line px-5 py-6 text-muted">{empty}</p>
+        <p className="text-muted">{empty}</p>
       ) : (
-        <ul className="divide-y divide-line border-t border-line">
+        <ul className="trays">
           {items.map((r) => (
             <li key={r.id}>
-              <button onClick={() => openReservation(r.id)} className="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-ground">
-                <RoomTag number={r.room_number} />
+              <button onClick={() => openReservation(r.id)} className="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-emerald-wash">
+                <RoomTag number={r.room_number} status={r.status} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{r.guest_name}</span>
-                  <span className="text-sm text-muted">{note(r)}</span>
+                  <span className="block truncate font-medium">{r.guest_name}</span>
+                  <span className="text-[15px] text-muted">{note(r)}</span>
                 </span>
                 <ChevronRight size={18} className="shrink-0 text-muted" aria-hidden />
               </button>
@@ -117,19 +131,19 @@ function Tasks({ tasks }: { tasks: Task[] }) {
   const pending = tasks.filter((t) => !t.done_at).length;
 
   return (
-    <section className="panel">
-      <div className="flex items-center justify-between pt-2 pr-3 pb-1 pl-5">
-        <h2 className="text-lg">Tareas <span className="sr-only">{plural(pending, 'pendiente', 'pendientes')}</span></h2>
+    <section>
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-3xl leading-normal">Tareas <span className="sr-only">{plural(pending, 'pendiente', 'pendientes')}</span></h2>
         <button className="btn-link px-2" onClick={() => setAdding(true)}><Plus size={18} aria-hidden /> Agregar</button>
       </div>
       {error && <ErrorNote>{error}</ErrorNote>}
       {sorted.length === 0 ? (
-        <p className="border-t border-line px-5 py-6 text-muted">Sin tareas. Deja aquí los avisos para el siguiente turno.</p>
+        <p className="text-muted">Sin tareas. Deja aquí los avisos para el siguiente turno.</p>
       ) : (
-        <ul className="divide-y divide-line border-t border-line">
+        <ul className="trays">
           {sorted.map((t) => (
             <li key={t.id}>
-              <label className="flex items-start gap-3 px-5 py-3 hover:bg-ground">
+              <label className="flex items-start gap-3 px-5 py-3 hover:bg-emerald-wash">
                 <input
                   type="checkbox" className="mt-0.5 size-5 shrink-0 accent-emerald" checked={Boolean(t.done_at)}
                   onChange={(e) => {
@@ -138,9 +152,9 @@ function Tasks({ tasks }: { tasks: Task[] }) {
                   }}
                 />
                 <span className={`min-w-0 break-words ${t.done_at ? 'text-muted line-through' : ''}`}>
-                  <span className="font-semibold">{t.title}</span>
+                  <span className="font-medium">{t.title}</span>
                   {t.urgent && !t.done_at && <> <Pill className="bg-ruby-wash text-ruby">Urgente</Pill></>}
-                  {t.detail && <span className="block text-sm text-muted">{t.detail}</span>}
+                  {t.detail && <span className="block text-[15px] text-muted">{t.detail}</span>}
                 </span>
               </label>
             </li>
@@ -168,7 +182,7 @@ function TaskForm({ onClose }: { onClose: () => void }) {
         <Field label="Detalle (opcional)">
           <input className="input" maxLength={500} value={task.detail} onChange={(e) => setTask({ ...task, detail: e.target.value })} />
         </Field>
-        <label className="flex min-h-11 items-center gap-3 font-semibold">
+        <label className="flex min-h-11 items-center gap-3 font-medium">
           <input type="checkbox" className="size-5 accent-emerald" checked={task.urgent} onChange={(e) => setTask({ ...task, urgent: e.target.checked })} />
           Es urgente
         </label>

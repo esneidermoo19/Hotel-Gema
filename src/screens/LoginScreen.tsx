@@ -1,7 +1,8 @@
 import { Eye, EyeOff } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
-import { ErrorNote, Field } from '../components/ui';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { ErrorNote, Field, green } from '../components/ui';
 import { api, messageOf } from '../lib/api';
+import { emeraldCut, shine } from '../lib/gem';
 import { supabase } from '../lib/supabase';
 
 export function LoginScreen({ notice }: { notice: string | null }) {
@@ -27,18 +28,13 @@ export function LoginScreen({ notice }: { notice: string | null }) {
   };
 
   return (
-    <div className="grid min-h-dvh grid-rows-[auto_1fr] bg-white lg:grid-cols-[1.1fr_1fr] lg:grid-rows-1">
-      <div className="relative flex h-52 items-end overflow-hidden bg-pine p-6 text-white sm:h-64 lg:h-auto lg:p-14">
-        <BigGem />
-        <p className="relative font-display text-4xl leading-none font-extrabold tracking-tight lg:text-6xl">Hotel Gema</p>
-      </div>
-
-      <main className="flex items-start justify-center px-6 py-10 lg:items-center">
-        <form onSubmit={submit} className="w-full max-w-sm space-y-5">
-          <div>
-            <h1 className="text-2xl">Entra a tu turno</h1>
-            <p className="mt-1 text-muted">Usa el correo y la contraseña que te dio el hotel.</p>
-          </div>
+    <InsideTheStone>
+      <div className="grid w-full items-center gap-8 lg:grid-cols-[1.25fr_1fr] lg:gap-16">
+        <p className="font-display text-[clamp(3.5rem,17vw,5rem)] leading-[0.86] text-pine-deep lg:text-[clamp(6rem,11vw,11rem)]">
+          Hotel<br />Gema
+        </p>
+        <form onSubmit={submit} className="w-full max-w-sm space-y-5 [&_.input]:bg-white">
+          <h1 className="text-[28px] leading-none lg:text-4xl">Entra a tu turno</h1>
           <ErrorNote>{error ?? notice}</ErrorNote>
           <Field label="Correo">
             <input
@@ -47,7 +43,7 @@ export function LoginScreen({ notice }: { notice: string | null }) {
             />
           </Field>
           <div>
-            <label htmlFor="password" className="mb-1.5 block text-sm font-semibold">Contraseña</label>
+            <label htmlFor="password" className="mb-1.5 block font-medium">Contraseña</label>
             <div className="relative">
               <input
                 id="password" className="input pr-12" type={visible ? 'text' : 'password'} name="password"
@@ -63,44 +59,76 @@ export function LoginScreen({ notice }: { notice: string | null }) {
             </div>
           </div>
           <button className="btn btn-primary w-full" disabled={busy}>{busy ? 'Entrando…' : 'Entrar'}</button>
-          <p className="text-sm text-muted">¿Olvidaste la contraseña? Un administrador puede cambiarla en Ajustes.</p>
+          <p className="text-[15px] text-muted">¿Olvidaste la contraseña? Un administrador puede cambiarla en Ajustes.</p>
         </form>
-      </main>
-    </div>
+      </div>
+    </InsideTheStone>
   );
 }
 
-/** Talla esmeralda vista desde arriba: octágonos concéntricos y sus facetas. */
-function BigGem() {
-  const ring = (inset: number, cut: number): [number, number][] => {
-    const [w, h] = [400, 520];
-    return [
-      [inset + cut, inset], [w - inset - cut, inset], [w - inset, inset + cut], [w - inset, h - inset - cut],
-      [w - inset - cut, h - inset], [inset + cut, h - inset], [inset, h - inset - cut], [inset, inset + cut],
-    ];
-  };
-  const rings = [ring(0, 110), ring(42, 88), ring(84, 66), ring(126, 44)];
-  // La luz entra por arriba a la izquierda.
-  const light = ['#7fdcb9', '#3fa583', '#1c7a5d', '#0f5a46', '#0a4335', '#0f5a46', '#26906f', '#a9ead0'];
+const RINGS = 3;
+const RESTING_LIGHT = -2.2;
+
+/** La pantalla entera es una esmeralda y el formulario está sobre su tabla. La luz sigue al cursor. */
+function InsideTheStone({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [light, setLight] = useState(RESTING_LIGHT);
+
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) =>
+      setSize({ w: entry.contentRect.width, h: entry.contentRect.height })
+    );
+    observer.observe(box.current!);
+    return () => observer.disconnect();
+  }, []);
+
+  // Al abrir, la luz recorre la piedra una sola vez.
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let frame = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / 1400);
+      setLight(RESTING_LIGHT - 2.6 * (1 - t) ** 3);
+      if (t < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  const small = Math.min(size.w, size.h);
+  const step = size.w < 640 ? Math.max(12, small * 0.04) : Math.min(60, small * 0.062);
+  const stone = useMemo(
+    () => (size.w ? emeraldCut(size.w, size.h, Math.min(small * 0.3, 230), step, RINGS) : null),
+    [size.w, size.h, small, step]
+  );
+
   return (
-    <svg
-      viewBox="0 0 400 520" aria-hidden
-      className="absolute -top-16 -right-28 h-[150%] rotate-12 lg:top-1/2 lg:right-[-6%] lg:h-[92%] lg:-translate-y-[58%]"
+    <div
+      ref={box}
+      className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-pine-deep"
+      onPointerMove={(e) => {
+        if (e.pointerType !== 'mouse' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        setLight(Math.atan2(e.clientY - size.h / 2, e.clientX - size.w / 2));
+      }}
     >
-      {rings.slice(0, -1).flatMap((outer, r) =>
-        outer.map((p, i) => {
-          const next = (i + 1) % 8;
-          const inner = rings[r + 1];
-          return (
-            <polygon
-              key={`${r}-${i}`} points={[p, outer[next], inner[next], inner[i]].join(' ')}
-              fill={light[(i + r * 3) % 8]} stroke="#0b3d33" strokeWidth="1.5"
-            />
-          );
-        })
+      {stone && (
+        <svg aria-hidden className="absolute inset-0 size-full" viewBox={`0 0 ${size.w} ${size.h}`}>
+          {stone.facets.map((f, i) => {
+            const color = green(shine(f, light) * (0.62 + f.ring * 0.19));
+            // El trazo del mismo color tapa las rendijas entre polígonos vecinos.
+            return <polygon key={i} points={f.points.join(' ')} fill={color} stroke={color} />;
+          })}
+          <polygon points={stone.table.join(' ')} fill="#e6f3ec" />
+        </svg>
       )}
-      <polygon points={rings[3].join(' ')} fill="#2f9d7a" stroke="#0b3d33" strokeWidth="1.5" />
-      <polygon points={[rings[3][7], rings[3][0], rings[3][1], [170, 330], rings[3][6]].join(' ')} fill="#5cc9a2" />
-    </svg>
+      <main
+        className="relative w-full max-w-[1500px] py-24"
+        style={{ paddingInline: step * RINGS + Math.max(16, small * 0.05) }}
+      >
+        {children}
+      </main>
+    </div>
   );
 }

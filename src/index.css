@@ -1,101 +1,167 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/red-hat-display';
-@import '@fontsource-variable/red-hat-text';
+@import '@fontsource/federo';
+@import '@fontsource-variable/jost';
 
 @theme {
-  --font-sans: 'Red Hat Text Variable', system-ui, sans-serif;
-  --font-display: 'Red Hat Display Variable', system-ui, sans-serif;
+  --font-sans: 'Jost Variable', 'Century Gothic', sans-serif;
+  /* Rótulo art déco, la época en que se popularizó la talla esmeralda. Solo tiene un grosor. */
+  --font-display: 'Federo', 'Jost Variable', serif;
 
   --color-pine: #0b3d33;
-  --color-pine-deep: #072b24;
+  --color-pine-deep: #06251f;
   --color-pine-soft: #14513f;
-  --color-ground: #eef3f1;
-  --color-line: #cfdbd6;
-  --color-ink: #14241f;
-  --color-muted: #50635c;
+  --color-mint: #a9ead0;
+  --color-ground: #d9e5df;
+  --color-line: #c3d3cb;
+  --color-ink: #0c211b;
+  --color-muted: #435a51;
 
   /* Cada estado del hotel es una piedra; el color nunca va sin su texto. */
-  --color-emerald: #0a7a5a;
-  --color-emerald-wash: #d9f0e6;
-  --color-sapphire: #2456a6;
-  --color-sapphire-wash: #dde8f8;
-  --color-topaz: #8f5600;
-  --color-topaz-wash: #fbe9c6;
-  --color-ruby: #a92541;
-  --color-ruby-wash: #f9dfe4;
-  --color-amethyst: #6a4a9c;
-  --color-amethyst-wash: #e9e1f5;
+  --color-emerald: #08704f;
+  --color-emerald-wash: #cdebdd;
+  --color-sapphire: #1c49a8;
+  --color-sapphire-wash: #d5e1fa;
+  --color-topaz: #7f4a00;
+  --color-topaz-wash: #fde3ae;
+  --color-ruby: #a3173a;
+  --color-ruby-wash: #fad5dd;
+  --color-amethyst: #5f3a99;
+  --color-amethyst-wash: #e4d8f6;
 }
 
 @layer base {
+  html {
+    /* Lo que se ve al rebotar el desplazamiento por arriba es el estuche. */
+    background: var(--color-pine-deep);
+  }
   body {
-    @apply bg-ground font-sans text-[15px] leading-normal text-ink antialiased;
+    @apply min-h-dvh overflow-x-clip bg-ground font-sans text-[17px] leading-normal text-ink antialiased;
   }
   h1, h2, h3 {
-    @apply font-display font-bold tracking-tight;
+    @apply font-display font-normal;
+  }
+  strong {
+    @apply font-semibold;
   }
   button:not(:disabled), select, summary, label:has(input[type='checkbox']) {
     cursor: pointer;
   }
   :focus-visible {
-    outline: 2px solid var(--color-emerald);
+    outline: 3px solid var(--color-emerald);
     outline-offset: 2px;
   }
-  table {
-    font-variant-numeric: tabular-nums;
-  }
   dialog::backdrop {
-    background: rgb(7 43 36 / 0.55);
+    background: rgb(6 37 31 / 0.72);
   }
 }
 
+/* Todo lo que en otra app sería una esquina redonda aquí es un chaflán. */
+@utility cut {
+  --c: 10px;
+  clip-path: polygon(
+    var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)),
+    calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c)
+  );
+}
+
 @layer components {
+  /* El recorte taparía un contorno exterior: el foco se dibuja por dentro. */
+  .cut:focus-visible, .btn:focus-visible, .stay:focus-visible, .trays :focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: -5px;
+  }
+
   .btn {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50;
+    @apply cut inline-flex min-h-11 items-center justify-center gap-2 px-5 font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-sm {
-    @apply min-h-10 px-3 text-sm;
+    @apply min-h-10 px-4 text-base;
   }
   .btn-primary {
     @apply bg-emerald text-white hover:bg-pine;
   }
   .btn-plain {
-    @apply border border-line bg-white text-ink hover:border-emerald hover:text-emerald;
+    @apply bg-pine/12 text-pine hover:bg-pine hover:text-white;
+  }
+  .btn-mint {
+    @apply bg-mint text-pine-deep hover:bg-white;
   }
   .btn-danger {
     @apply bg-ruby text-white hover:brightness-90;
   }
   .btn-link {
-    @apply inline-flex min-h-10 items-center gap-1.5 font-semibold text-emerald hover:underline;
+    @apply inline-flex min-h-10 items-center gap-1.5 font-medium text-emerald underline decoration-emerald/40 underline-offset-4 hover:decoration-emerald;
   }
-  /* 16px: por debajo, iOS amplía la página al tocar un campo. */
   .input {
-    @apply min-h-11 w-full min-w-0 rounded-md border border-line bg-white px-3 py-2 text-base text-ink placeholder:text-muted/70 focus:border-emerald focus:outline-2 focus:outline-offset-0 focus:outline-emerald/30 disabled:bg-ground;
+    @apply min-h-11 w-full min-w-0 border-b-2 border-muted bg-[#e9f1ed] px-3 py-2 text-[17px] text-ink placeholder:text-muted focus:border-emerald focus:bg-white focus:outline-none disabled:opacity-60;
   }
   .panel {
-    @apply rounded-lg border border-line bg-white;
+    @apply cut bg-white;
+    --c: 18px;
+  }
+  /* Lista como bandejas de un estuche: una pieza por fila, sin caja alrededor. */
+  .panel:has(> .trays) {
+    background: none;
+    clip-path: none;
+  }
+  .trays {
+    @apply space-y-1;
+  }
+  .trays > li {
+    @apply cut bg-white;
   }
   .th {
-    @apply px-4 py-3 text-left text-sm font-semibold whitespace-nowrap text-muted;
+    @apply px-4 py-3 text-left font-medium whitespace-nowrap text-muted;
   }
   .td {
-    @apply px-4 py-3 align-middle;
+    @apply px-4 py-3 align-middle tabular-nums;
   }
 
-  /* La pieza propia de Hotel Gema: una placa con talla esmeralda. */
-  .cut {
-    --c: 28%;
-    clip-path: polygon(
-      var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)),
-      calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c)
+  /* El estuche: franja oscura a todo el ancho que lleva el título y su canto facetado. */
+  .case {
+    @apply relative bg-pine-deep text-white;
+    box-shadow: 0 0 0 100vmax var(--color-pine-deep);
+    clip-path: inset(0 -100vmax);
+  }
+  .case::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    width: 100vw;
+    height: 8px;
+    transform: translateX(-50%);
+    background: linear-gradient(
+      115deg, #0f5a46 0 9%, #1c7a5d 0 17%, #0b3d33 0 31%, #7fdcb9 0 36%, #26906f 0 52%,
+      #0f5a46 0 61%, #a9ead0 0 64%, #1c7a5d 0 79%, #0b3d33 0 90%, #3fa583 0
     );
   }
+  .case .btn-plain {
+    @apply bg-white/14 text-white hover:bg-white hover:text-pine-deep;
+  }
+
+  .case .btn-primary {
+    @apply bg-mint text-pine-deep hover:bg-white;
+  }
+
   /* Estancia en el calendario: entra a mediodía y sale a mediodía. */
   .stay {
-    clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 9px 100%, 0 50%);
+    clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%);
   }
-  .sheet[open] {
-    animation: sheet 0.18s ease-out;
+  .sheet[open], p.sheet {
+    animation: sheet 0.2s ease-out;
+  }
+  dialog.sheet {
+    clip-path: polygon(22px 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%, 0 22px);
+  }
+  @media (width >= 40rem) {
+    dialog.sheet {
+      --c: 22px;
+      clip-path: polygon(
+        var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)),
+        calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c)
+      );
+    }
   }
 }
 

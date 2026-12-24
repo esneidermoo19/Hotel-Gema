@@ -28,8 +28,8 @@ export function HabitacionesScreen() {
       <div className="space-y-7">
         {floors.map((floor) => (
           <section key={floor}>
-            <h2 className="mb-2 text-lg">Piso {floor}</h2>
-            <ul className="panel divide-y divide-line">
+            <h2 className="mb-3 text-3xl">Piso {floor}</h2>
+            <ul className="trays">
               {shown.filter((r) => r.room.floor === floor).map(({ room, state }) => (
                 <RoomRow key={room.id} room={room} state={state} onRepair={() => setRepairing(room)} />
               ))}
@@ -51,13 +51,13 @@ function RoomRow({ room, state, onRepair }: { room: Room; state: RoomState; onRe
 
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
-      <RoomTag number={room.number} state={state} size="lg" />
+      <RoomTag number={room.number} state={state} className="w-15" />
       <div className="min-w-0 flex-1">
-        <p className="font-semibold">{room.type}</p>
-        <p className="text-sm text-muted">Hasta {plural(room.capacity, 'persona', 'personas')}, {money(room.rate)} por noche</p>
-        <p className="text-sm">
+        <p className="font-medium">{room.type}</p>
+        <p className="text-[15px] text-muted">Hasta {plural(room.capacity, 'persona', 'personas')}, {money(room.rate)} por noche</p>
+        <p className="text-[15px]">
           {roomStateLabel(state)}
-          {stay && <> por <button className="font-semibold text-emerald underline" onClick={() => openReservation(stay.id)}>{stay.guest_name}</button> hasta el {shortDate(stay.check_out)}</>}
+          {stay && <> por <button className="font-medium text-emerald underline" onClick={() => openReservation(stay.id)}>{stay.guest_name}</button> hasta el {shortDate(stay.check_out)}</>}
           {state === 'ocupada' && room.status === 'sucia' && ', pide limpieza'}
           {room.notes && `: ${room.notes}`}
         </p>
