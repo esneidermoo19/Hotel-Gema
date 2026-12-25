@@ -1,70 +1,72 @@
 # ◆ API
 
-Todas las rutas empiezan por `/api` y usan JSON. Salvo `/health` y `/auth/login`, exigen la cabecera `Authorization: Bearer <access_token>`.
+**English** | [Español](api.es.md)
 
-Las fechas van como `AAAA-MM-DD` y los importes como números. `method` es `efectivo`, `tarjeta` o `transferencia`.
+All routes start with `/api` and use JSON. Except for `/health` and `/auth/login`, they require the `Authorization: Bearer <access_token>` header.
 
-## Sesión
+Dates are sent as `YYYY-MM-DD` and amounts as numbers. `method` is `efectivo` (cash), `tarjeta` (card) or `transferencia` (bank transfer). Values and error messages are in Spanish.
 
-| Método | Ruta | Qué hace |
+## Session
+
+| Method | Route | What it does |
 |---|---|---|
-| GET | `/health` | Confirma que el servidor está encendido |
-| POST | `/auth/login` | Recibe `email` y `password`; devuelve `access_token` y `refresh_token` |
-| POST | `/auth/logout` | Cierra la sesión de este dispositivo |
-| GET | `/auth/me` | Devuelve `id`, `name` y `role` |
+| GET | `/health` | Confirms that the server is running |
+| POST | `/auth/login` | Takes `email` and `password`; returns `access_token` and `refresh_token` |
+| POST | `/auth/logout` | Closes the session on this device |
+| GET | `/auth/me` | Returns `id`, `name` and `role` |
 
-## Operación diaria
+## Daily operation
 
-Para recepción y administración.
+For front desk and administration.
 
-| Método | Ruta | Cuerpo |
+| Method | Route | Body |
 |---|---|---|
-| GET | `/hotel` | Devuelve todo el estado: habitaciones, reservas, huéspedes, productos, consumos, pagos, cierres y tareas |
-| POST | `/hotel/reservations` | `guest_id` o `null`, `guest`, `room_id`, `check_in`, `check_out`, `adults`, `children`, `origin`, `status`, `notes`, `deposit`, `deposit_method` |
+| GET | `/hotel` | Returns the whole state: rooms, reservations, guests, products, extras, payments, closings and tasks |
+| POST | `/hotel/reservations` | `guest_id` or `null`, `guest`, `room_id`, `check_in`, `check_out`, `adults`, `children`, `origin`, `status`, `notes`, `deposit`, `deposit_method` |
 | PATCH | `/hotel/reservations/:id` | `room_id`, `check_in`, `check_out` |
 | POST | `/hotel/reservations/:id/confirm` | |
 | POST | `/hotel/reservations/:id/cancel` | |
 | POST | `/hotel/reservations/:id/check-in` | |
-| POST | `/hotel/reservations/:id/check-out` | `method`, o `null` si no hay saldo |
+| POST | `/hotel/reservations/:id/check-out` | `method`, or `null` if there is no balance |
 | POST | `/hotel/reservations/:id/payments` | `amount`, `method` |
-| PATCH | `/hotel/rooms/:id/status` | `status` (`limpia`, `sucia` o `mantenimiento`), `notes` |
-| PUT | `/hotel/guests/:id` | `name`, `document_id`, `email`, `phone`, `country`, `tag` (`regular`, `vip` o `atencion`), `notes` |
+| PATCH | `/hotel/rooms/:id/status` | `status` (`limpia`, `sucia` or `mantenimiento`: clean, dirty or maintenance), `notes` |
+| PUT | `/hotel/guests/:id` | `name`, `document_id`, `email`, `phone`, `country`, `tag` (`regular`, `vip` or `atencion`: regular, VIP or needs attention), `notes` |
 | POST | `/hotel/tasks` | `title`, `detail`, `urgent` |
 | PATCH | `/hotel/tasks/:id` | `done` |
-| POST | `/hotel/sales` | `items` (`product_id`, `quantity`), `reservation_id` o `null`, `method` o `null`, `notes` |
+| POST | `/hotel/sales` | `items` (`product_id`, `quantity`), `reservation_id` or `null`, `method` or `null`, `notes` |
 | POST | `/hotel/shift/close` | `counted`, `next_opening`, `notes` |
 
-## Administración
+## Administration
 
-Con otro rol responden `403`.
+With any other role they respond `403`.
 
-| Método | Ruta | Cuerpo |
+| Method | Route | Body |
 |---|---|---|
 | GET | `/admin/users` | |
-| POST | `/admin/users` | `name`, `email`, `password`, `role` (`admin` o `receptionist`) |
-| PATCH | `/admin/users/:id` | `name`, `role` y, si se cambia, `password` |
+| POST | `/admin/users` | `name`, `email`, `password`, `role` (`admin` or `receptionist`) |
+| PATCH | `/admin/users/:id` | `name`, `role` and, if it changes, `password` |
 | DELETE | `/admin/users/:id` | |
 | POST | `/admin/rooms` | `number`, `type`, `floor`, `capacity`, `rate`, `active` |
-| PUT | `/admin/rooms/:id` | Igual que al crear |
+| PUT | `/admin/rooms/:id` | Same as when creating |
 | POST | `/admin/products` | `name`, `category`, `price`, `active` |
-| PUT | `/admin/products/:id` | Igual que al crear |
-| GET | `/admin/activity` | Devuelve las últimas 200 acciones |
-| POST | `/admin/reservations/:id/discount` | `percent`, entre 0 y 100 |
+| PUT | `/admin/products/:id` | Same as when creating |
+| GET | `/admin/activity` | Returns the last 200 actions |
+| POST | `/admin/reservations/:id/discount` | `percent`, between 0 and 100 |
 | POST | `/admin/payments/:id/void` | `reason` |
 | POST | `/admin/charges/:id/void` | |
 
-## Errores
+## Errors
 
-Siempre tienen la forma `{ "error": "Mensaje para el usuario" }`.
+They always have the form `{ "error": "Message for the user" }`.
 
-| Código | Cuándo |
+| Code | When |
 |---|---|
-| 400 | Falta un dato o no es válido |
-| 401 | No hay sesión, expiró o las credenciales son incorrectas |
-| 403 | La cuenta no tiene rol o no tiene permiso |
-| 404 | La ruta o el elemento no existe |
-| 409 | La operación choca con el estado actual, por ejemplo una habitación ya reservada |
-| 429 | Demasiados intentos de acceso |
-| 500 | Error inesperado; el detalle queda en los registros del servidor |
-| 502 | Supabase Auth no pudo completar la operación |
-| 503 | Supabase no responde o faltan las tablas |
+| 400 | Something is missing or not valid |
+| 401 | There is no session, it expired or the credentials are wrong |
+| 403 | The account has no role or no permission |
+| 404 | The route or the item does not exist |
+| 409 | The operation conflicts with the current state, for example a room that is already booked |
+| 429 | Too many sign-in attempts |
+| 500 | Unexpected error; the detail is in the server logs |
+| 502 | Supabase Auth could not complete the operation |
+| 503 | Supabase is not responding or the tables are missing |

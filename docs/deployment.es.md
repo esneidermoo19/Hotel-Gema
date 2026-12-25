@@ -1,5 +1,7 @@
 # ◆ Despliegue
 
+[English](deployment.md) | **Español**
+
 La app es un solo servicio: Express sirve la API en `/api` y el frontend compilado. Los datos y las cuentas están en Supabase.
 
 ## 1. Preparar Supabase
