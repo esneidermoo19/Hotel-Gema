@@ -1,104 +1,160 @@
-@import "tailwindcss";
+@import 'tailwindcss';
+@import '@fontsource/federo';
+@import '@fontsource-variable/jost';
+
+@theme {
+  --font-sans: 'Jost Variable', 'Century Gothic', sans-serif;
+  /* Solo para el nombre del hotel. */
+  --font-brand: 'Federo', 'Jost Variable', serif;
+
+  /* Toda la interfaz usa verdes y blanco. Los estados se distinguen por
+     intensidad, contorno o trama, y siempre llevan su texto. */
+  --color-pine: #0d4a3a;
+  --color-pine-deep: #07332a;
+  --color-emerald: #08704f;
+  --color-jade: #7fcaa9;
+  --color-mint: #b5e3cf;
+  --color-emerald-wash: #dff1e8;
+  --color-ground: #eff6f2;
+  --color-line: #cddfd6;
+  --color-ink: #10261f;
+  --color-muted: #486056;
+}
 
 @layer base {
-  :root {
-    --color-surface: #f7f9fb;
-    --color-surface-dim: #d8dadc;
-    --color-surface-bright: #f7f9fb;
-    --color-surface-container-lowest: #ffffff;
-    --color-surface-container-low: #f2f4f6;
-    --color-surface-container: #eceef0;
-    --color-surface-container-high: #e6e8ea;
-    --color-surface-container-highest: #e0e3e5;
-    --color-surface-variant: #e0e3e5;
-    --color-on-surface: #191c1e;
-    --color-on-surface-variant: #434655;
-    --color-inverse-surface: #2d3133;
-    --color-inverse-on-surface: #eff1f3;
-    --color-outline: #737686;
-    --color-outline-variant: #c3c6d7;
-    --color-primary: #004ac6;
-    --color-on-primary: #ffffff;
-    --color-primary-container: #2563eb;
-    --color-on-primary-container: #eeefff;
-    --color-secondary: #545f73;
-    --color-on-secondary: #ffffff;
-    --color-secondary-container: #d5e0f8;
-    --color-on-secondary-container: #586377;
-    --color-tertiary: #943700;
-    --color-on-tertiary: #ffffff;
-    --color-tertiary-container: #bc4800;
-    --color-on-tertiary-container: #ffede6;
-    --color-error: #ba1a1a;
-    --color-error-container: #ffdad6;
-    --color-on-error-container: #93000a;
+  html {
+    background: var(--color-pine);
   }
-
   body {
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    background-color: var(--color-surface);
-    color: var(--color-on-surface);
-    margin: 0;
-    padding: 0;
+    @apply min-h-dvh overflow-x-clip bg-ground font-sans text-[17px] leading-normal text-ink antialiased;
+  }
+  h1, h2, h3 {
+    @apply font-medium;
+  }
+  strong {
+    @apply font-semibold;
+  }
+  button:not(:disabled), select, summary, label:has(input[type='checkbox']) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-emerald);
+    outline-offset: 2px;
+  }
+  dialog::backdrop {
+    background: rgb(7 51 42 / 0.6);
   }
 }
 
-.font-data-mono {
-  font-family: 'JetBrains Mono', monospace;
+/* Todo lo que en otra app sería una esquina redonda aquí es un chaflán. */
+@utility cut {
+  --c: 7px;
+  clip-path: polygon(
+    var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)),
+    calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c)
+  );
 }
 
-/* Material symbols outlined styling */
-.material-symbols-outlined {
-  font-family: 'Material Symbols Outlined';
-  font-weight: normal;
-  font-style: normal;
-  font-size: 24px;
-  line-height: 1;
-  letter-spacing: normal;
-  text-transform: none;
-  display: inline-block;
-  white-space: nowrap;
-  word-wrap: normal;
-  direction: ltr;
-  -webkit-font-feature-settings: 'liga';
-  -webkit-font-smoothing: antialiased;
+@layer components {
+  /* El recorte taparía un contorno exterior: el foco se dibuja por dentro. */
+  .cut:focus-visible, .btn:focus-visible, .stay:focus-visible, .trays :focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: -5px;
+  }
+
+  .btn {
+    @apply cut inline-flex min-h-11 items-center justify-center gap-2 px-5 font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-sm {
+    @apply min-h-10 px-4 text-base;
+  }
+  .btn-primary {
+    @apply bg-emerald text-white hover:bg-pine;
+  }
+  .btn-plain {
+    @apply bg-emerald-wash text-pine hover:bg-mint;
+  }
+  .btn-light {
+    @apply bg-white text-pine hover:bg-mint;
+  }
+  .btn-danger {
+    @apply bg-pine-deep text-white hover:bg-ink;
+  }
+  .btn-link {
+    @apply inline-flex min-h-10 items-center gap-1.5 font-medium text-emerald underline decoration-emerald/40 underline-offset-4 hover:decoration-emerald;
+  }
+  .input {
+    @apply min-h-11 w-full min-w-0 border-b-2 border-muted bg-ground px-3 py-2 text-[17px] text-ink placeholder:text-muted focus:border-emerald focus:bg-white focus:outline-none disabled:opacity-60;
+  }
+  .panel {
+    @apply cut bg-white;
+    --c: 12px;
+  }
+  /* Lista con una pieza por fila, sin caja alrededor. */
+  .panel:has(> .trays) {
+    background: none;
+    clip-path: none;
+  }
+  .trays {
+    @apply space-y-1;
+  }
+  .trays > li {
+    @apply cut bg-white;
+  }
+  .th {
+    @apply px-4 py-3 text-left font-medium whitespace-nowrap text-muted;
+  }
+  .td {
+    @apply px-4 py-3 align-middle tabular-nums;
+  }
+
+  /* Sobre el fondo de página, los controles son blancos; dentro de un panel, verde claro. */
+  main > header .btn-plain, main > .input, main > div > .input {
+    @apply bg-white hover:bg-mint;
+  }
+  main > .input:hover, main > div > .input:hover {
+    @apply bg-white;
+  }
+  .choice {
+    @apply bg-white text-pine hover:bg-mint;
+  }
+  .panel .choice, dialog .choice {
+    @apply bg-emerald-wash hover:bg-mint;
+  }
+
+  /* Trama para lo que no está disponible o aún no es firme. */
+  .hatch {
+    background-image: repeating-linear-gradient(135deg, var(--color-mint) 0 3px, var(--color-emerald-wash) 3px 8px);
+  }
+
+  /* Estancia en el calendario: entra a mediodía y sale a mediodía. */
+  .stay {
+    clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%);
+  }
+  .sheet[open], p.sheet {
+    animation: sheet 0.2s ease-out;
+  }
+  dialog.sheet {
+    clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%, 0 14px);
+  }
+  @media (width >= 40rem) {
+    dialog.sheet {
+      --c: 14px;
+      clip-path: polygon(
+        var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)),
+        calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c)
+      );
+    }
+  }
 }
 
-/* Custom scrollbars */
-.custom-scrollbar::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background-color: #c3c6d7;
-  border-radius: 10px;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: #737686;
+@keyframes sheet {
+  from { transform: translateY(16px); opacity: 0; }
 }
 
-.scrollbar-hide::-webkit-scrollbar {
-  display: none;
-}
-.scrollbar-hide {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-@keyframes blob {
-  0% { transform: translate(0px, 0px) scale(1); }
-  33% { transform: translate(30px, -50px) scale(1.08); }
-  66% { transform: translate(-20px, 20px) scale(0.92); }
-  100% { transform: translate(0px, 0px) scale(1); }
-}
-
-.animate-blob {
-  animation: blob 7s infinite ease-in-out;
-}
-
-.animation-delay-2000 {
-  animation-delay: 2s;
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

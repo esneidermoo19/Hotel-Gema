@@ -1,57 +1,27 @@
-# ═══════════════════════════════════════════════════════════════
-# Dockerfile — Hotel Gema PMS (contenedor único para Coolify)
-#
-# Etapa 1: Build del frontend con Vite
-# Etapa 2: Servidor Node.js que sirve el API Y el frontend
-#
-# Un solo servicio en Coolify. Express maneja:
-#   - GET  /*         → archivos estáticos del build (dist/)
-#   - POST /api/*     → lógica del servidor con service_role key
-# ═══════════════════════════════════════════════════════════════
+# Hotel Gema: un solo contenedor. Express sirve la API (/api) y el frontend compilado.
 
-# ── Etapa 1: Build del frontend (Vite) ──────────────────────────
-FROM node:20-alpine AS builder
-
+FROM node:22-alpine AS builder
 WORKDIR /app
-
-COPY package.json package-lock.json* ./
-RUN npm install
-
+COPY package.json package-lock.json ./
+RUN npm ci --include=dev
 COPY . .
-
-# Variables VITE_* se hornean en el bundle en tiempo de BUILD.
-# Configúralas como Build Args en Coolify antes de hacer deploy.
+# Las variables VITE_* quedan dentro del bundle al compilar.
+# En Coolify, márcalas como "Build Variable".
 ARG VITE_SUPABASE_URL
 ARG VITE_SUPABASE_ANON_KEY
-ARG VITE_ADMIN_EMAIL
-ARG VITE_RECEPTIONIST_EMAIL
-# VITE_API_URL no es necesario: el frontend usa URL relativa /api/*
-# y Express (mismo proceso) lo resuelve directamente.
 ENV VITE_SUPABASE_URL=$VITE_SUPABASE_URL
 ENV VITE_SUPABASE_ANON_KEY=$VITE_SUPABASE_ANON_KEY
-ENV VITE_ADMIN_EMAIL=$VITE_ADMIN_EMAIL
-ENV VITE_RECEPTIONIST_EMAIL=$VITE_RECEPTIONIST_EMAIL
-
 RUN npm run build
 
-# ── Etapa 2: Servidor Express (API + frontend estático) ──────────
-FROM node:20-alpine
-
+FROM node:22-alpine
 WORKDIR /app
-
-COPY package.json package-lock.json* ./
-RUN npm install --omit=dev && npm install tsx
-
-# Código del servidor
+ENV NODE_ENV=production
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
 COPY server/ ./server/
 COPY tsconfig.json ./
-
-# Build del frontend generado en la etapa anterior
 COPY --from=builder /app/dist ./dist
-
 EXPOSE 4000
-
 HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
-  CMD wget -qO- http://localhost:4000/api/health || exit 1
-
-CMD ["npx", "tsx", "server/index.ts"]
+  CMD wget -qO- "http://localhost:${PORT:-4000}/api/health" || exit 1
+CMD ["npm", "start"]

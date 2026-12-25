@@ -1,117 +1,70 @@
-import { Router, type Request, type Response } from 'express';
-import { supabaseAdmin } from '../supabaseAdmin';
+import { Router } from 'express';
+import { rateLimit } from 'express-rate-limit';
+import { z } from 'zod';
+import { HttpError, parse, route } from '../lib/http';
+import { roleOf } from '../lib/roles';
+import { createLoginClient, supabaseAdmin } from '../lib/supabase';
 import { requireAuth } from '../middleware/requireAuth';
 
 export const authRouter = Router();
 
-authRouter.post('/login', async (req: Request, res: Response): Promise<void> => {
-  const { email, password, role } = req.body as {
-    email?: string;
-    password?: string;
-    role?: 'admin' | 'receptionist';
-  };
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Demasiados intentos. Espera 15 minutos y vuelve a probar.' },
+});
 
-  if (!email || !password) {
-    res.status(400).json({ error: 'El correo y la contraseña son obligatorios.' });
-    return;
-  }
+const loginSchema = z.object({
+  email: z.string('Escribe tu correo.').trim().toLowerCase().min(1, 'Escribe tu correo.'),
+  password: z.string('Escribe tu contraseña.').min(1, 'Escribe tu contraseña.'),
+});
 
-  if (!role || !['admin', 'receptionist'].includes(role)) {
-    res.status(400).json({
-      error: 'El campo "role" es obligatorio y debe ser "admin" o "receptionist".',
-    });
-    return;
-  }
+authRouter.post(
+  '/login',
+  loginLimiter,
+  route(async (req, res) => {
+    const { email, password } = parse(loginSchema, req.body);
+    const { data, error } = await createLoginClient().auth.signInWithPassword({ email, password });
 
-  const cleanEmail = email.trim().toLowerCase();
-
-  const adminEmail = (process.env.VITE_ADMIN_EMAIL ?? '').toLowerCase();
-  const receptionistEmail = (process.env.VITE_RECEPTIONIST_EMAIL ?? '').toLowerCase();
-
-  if (role === 'admin' && cleanEmail !== adminEmail) {
-    res.status(403).json({
-      error: 'El correo no corresponde al perfil de Administrador registrado en el sistema.',
-    });
-    return;
-  }
-
-  if (role === 'receptionist' && cleanEmail !== receptionistEmail) {
-    res.status(403).json({
-      error: 'El correo no corresponde al perfil de Recepcionista registrado en el sistema.',
-    });
-    return;
-  }
-
-  const { data, error } = await supabaseAdmin.auth.signInWithPassword({
-    email: cleanEmail,
-    password,
-  });
-
-  if (error || !data.session) {
-
-    const msg = error?.message ?? '';
-
-    if (msg.includes('Invalid login credentials') || msg.includes('invalid_credentials')) {
-      res.status(401).json({
-        error:
-          role === 'admin'
-            ? 'Contraseña de Administrador incorrecta.'
-            : 'Contraseña de Recepcionista incorrecta.',
-      });
-    } else if (msg.includes('Email not confirmed')) {
-      res.status(401).json({
-        error: 'La cuenta no ha sido confirmada. Revisa el correo de invitación de Supabase.',
-      });
-    } else if (msg.includes('rate limit') || msg.includes('too many')) {
-      res.status(429).json({
-        error: 'Demasiados intentos. Espera unos minutos antes de intentarlo nuevamente.',
-      });
-    } else {
-      res.status(401).json({ error: `Error de autenticación: ${msg || 'Error desconocido.'}` });
+    if (error || !data.session) {
+      if (error?.code === 'email_not_confirmed') {
+        throw new HttpError(401, 'Falta confirmar la cuenta. Revisa el correo de invitación.');
+      }
+      if (error?.status === 429) {
+        throw new HttpError(429, 'Demasiados intentos. Espera unos minutos y vuelve a probar.');
+      }
+      if (error && (!error.status || error.status >= 500)) {
+        throw new HttpError(503, 'El servicio de acceso no responde. Inténtalo de nuevo en un momento.');
+      }
+      // Mismo mensaje exista o no la cuenta, para no revelar qué correos son válidos.
+      throw new HttpError(401, 'Correo o contraseña incorrectos.');
     }
-    return;
-  }
 
-  const { session, user } = data;
+    if (!roleOf(data.user)) {
+      throw new HttpError(403, 'Tu cuenta no tiene acceso. Pide a un administrador que te asigne un rol.');
+    }
+    res.json({
+      access_token: data.session.access_token,
+      refresh_token: data.session.refresh_token,
+    });
+  })
+);
 
-  res.json({
-    access_token: session.access_token,
-    refresh_token: session.refresh_token,
-    expires_in: session.expires_in,
-    user: {
-      id: user.id,
-      email: user.email,
-      role,
-      created_at: user.created_at,
-    },
-  });
-});
+authRouter.post(
+  '/logout',
+  requireAuth,
+  route(async (req, res) => {
+    // 'local' cierra solo este dispositivo; el valor por defecto los cierra todos.
+    const { error } = await supabaseAdmin.auth.admin.signOut(req.staff!.token, 'local');
+    if (error) console.warn('[Hotel Gema] Aviso al cerrar sesión:', error.message);
+    res.json({ ok: true });
+  })
+);
 
-authRouter.post('/logout', requireAuth, async (req: Request, res: Response): Promise<void> => {
-  const token = req.headers.authorization!.split(' ')[1];
-
-  const { error } = await supabaseAdmin.auth.admin.signOut(token);
-
-  if (error) {
-
-    console.warn('[Hotel Gema API] Warning en logout:', error.message);
-  }
-
-  res.json({ message: 'Sesión cerrada correctamente.' });
-});
-
-authRouter.get('/me', requireAuth, async (req: Request, res: Response): Promise<void> => {
-  const user = req.supabaseUser!;
-
-  const adminEmail = (process.env.VITE_ADMIN_EMAIL ?? '').toLowerCase();
-  const role = user.email?.toLowerCase() === adminEmail ? 'admin' : 'receptionist';
-
-  res.json({
-    id: user.id,
-    email: user.email,
-    role,
-    created_at: user.created_at,
-    last_sign_in_at: user.last_sign_in_at,
-    app_metadata: user.app_metadata,
-  });
+authRouter.get('/me', requireAuth, (req, res) => {
+  const { id, name, role } = req.staff!;
+  res.json({ id, name, role });
 });

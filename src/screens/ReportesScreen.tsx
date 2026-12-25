@@ -1,357 +1,115 @@
-import React, { useState } from 'react';
-import { ScreenId } from '../types';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useState } from 'react';
+import { PageHeader } from '../components/ui';
+import { useHotel } from '../lib/context';
+import { money, monthName, monthShort, percent, plural } from '../lib/format';
+import { monthOf, monthStats, nextMonth, previousMonth } from '../lib/hotel';
 
-interface ReportesScreenProps {
-  onNavigate: (screen: ScreenId) => void;
-}
+export function ReportesScreen() {
+  const { data } = useHotel();
+  const thisMonth = monthOf(data.today);
+  const [month, setMonth] = useState(thisMonth);
 
-export const ReportesScreen: React.FC<ReportesScreenProps> = () => {
-  const [activeMonthHover, setActiveMonthHover] = useState<string | null>(null);
+  const months = [thisMonth];
+  while (months.length < 12) months.unshift(previousMonth(months[0]));
+  const year = months.map((m) => monthStats(m, data));
+  const stats = monthStats(month, data);
+  const end = nextMonth(month);
 
-  const monthlyMetrics = [
-    { month: 'Ene', occ: 62, rev: 38 },
-    { month: 'Feb', occ: 68, rev: 42 },
-    { month: 'Mar', occ: 74, rev: 46 },
-    { month: 'Abr', occ: 80, rev: 50 },
-    { month: 'May', occ: 85, rev: 54 },
-    { month: 'Jun', occ: 88, rev: 58 },
-    { month: 'Jul', occ: 95, rev: 64 },
-    { month: 'Ago', occ: 92, rev: 62 },
-    { month: 'Sep', occ: 78, rev: 49 },
-    { month: 'Oct', occ: 82, rev: 52 },
-    { month: 'Nov', occ: 71, rev: 44 },
-    { month: 'Dic', occ: 89, rev: 60 },
-  ];
+  const localMonth = new Intl.DateTimeFormat('en-CA', { timeZone: data.timeZone, year: 'numeric', month: '2-digit' });
+  const extras = data.charges
+    .filter((c) => !c.voided && localMonth.format(new Date(c.created_at)) === month.slice(0, 7))
+    .reduce((s, c) => s + c.subtotal, 0);
 
-  const topRooms = [
-    { rank: 1, room: 'Suite Presidencial 401', revpar: '$240.00', occ: '88%', revenue: '$7,200' },
-    { rank: 2, room: 'Ocean Suite 302', revpar: '$195.00', occ: '82%', revenue: '$5,850' },
-    { rank: 3, room: 'Deluxe King 101', revpar: '$160.00', occ: '91%', revenue: '$4,800' },
-    { rank: 4, room: 'Deluxe King 201', revpar: '$152.00', occ: '85%', revenue: '$4,560' },
-  ];
+  const arrivals = data.reservations.filter((r) => r.status !== 'cancelada' && r.check_in >= month && r.check_in < end);
+  const origins = [...new Set(arrivals.map((r) => r.origin))]
+    .map((origin) => ({ origin, count: arrivals.filter((r) => r.origin === origin).length }))
+    .sort((a, b) => b.count - a.count);
+  const title = monthName(month);
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
+    <>
+      <PageHeader title="Reportes" subtitle="Según las reservas confirmadas y los consumos, sin impuestos">
+        <button className="btn btn-plain px-3" aria-label="Mes anterior" disabled={month <= months[0]} onClick={() => setMonth(previousMonth(month))}><ChevronLeft size={20} aria-hidden /></button>
+        <span className="text-center text-xl font-medium sm:min-w-44">{title[0].toUpperCase() + title.slice(1)}</span>
+        <button className="btn btn-plain px-3" aria-label="Mes siguiente" disabled={month >= thisMonth} onClick={() => setMonth(nextMonth(month))}><ChevronRight size={20} aria-hidden /></button>
+      </PageHeader>
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">Reportes Ejecutivos & Indicadores KPI</h1>
-          <p className="text-xs text-slate-500 mt-0.5">Rendimiento financiero, RevPAR, ADR y matriz anual de ocupación</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <div className="bg-white border border-slate-200 text-xs font-semibold text-slate-700 px-3 py-2 rounded-xl">
-            Periodo: <strong className="text-slate-900">Año 2023 (YTD)</strong>
-          </div>
-          <button
-            onClick={() => alert("Exportando dossier ejecutivo de KPIs en formato PDF...")}
-            className="px-4 py-2 bg-[#004ac6] hover:bg-[#2563eb] text-white text-xs font-bold rounded-xl shadow-xs transition flex items-center gap-1.5"
-          >
-            <span className="material-symbols-outlined text-sm">picture_as_pdf</span>
-            <span>Exportar PDF</span>
-          </button>
-        </div>
-      </div>
+      <dl className="mb-8 grid grid-cols-2 gap-x-6 gap-y-6 lg:grid-cols-4">
+        <Stat label="Ocupación" value={percent(stats.occupancy)} note={`${stats.nights} de ${stats.available} noches`} />
+        <Stat label="Ingresos" value={money(stats.lodging + extras)} note={`${money(stats.lodging)} de alojamiento y ${money(extras)} de consumos`} />
+        <Stat label="Tarifa media (ADR)" value={money(stats.adr)} note="Por noche vendida" />
+        <Stat label="RevPAR" value={money(stats.revpar)} note="Alojamiento por noche disponible" />
+      </dl>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">RevPAR Global</span>
-          <div className="my-2">
-            <span className="text-3xl font-black text-slate-900 font-data-mono">$124.50</span>
-            <div className="flex items-center gap-1 text-emerald-600 text-xs font-bold mt-1">
-              <span className="material-symbols-outlined text-sm">trending_up</span>
-              <span>+5.2% vs mes anterior</span>
+      <div className="grid items-start gap-6 lg:grid-cols-[2fr_1fr]">
+        <section className="panel p-5">
+          <h2 className="text-xl">Ocupación por mes</h2>
+          <p className="mb-5 text-muted">Toca un mes para ver su detalle.</p>
+          <div className="relative">
+            <div aria-hidden className="absolute inset-x-0 top-0 h-52">
+              {[0, 0.5].map((t) => <div key={t} className="absolute inset-x-0 border-t border-line" style={{ top: `${t * 100}%` }}><span className="text-xs text-muted">{t ? '50 %' : '100 %'}</span></div>)}
             </div>
-          </div>
-          <p className="text-[10px] text-slate-400">Ingreso por hab. total disponible</p>
-        </div>
-
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">ADR (Tarifa Prom.)</span>
-          <div className="my-2">
-            <span className="text-3xl font-black text-slate-900 font-data-mono">$185.00</span>
-            <div className="flex items-center gap-1 text-emerald-600 text-xs font-bold mt-1">
-              <span className="material-symbols-outlined text-sm">trending_up</span>
-              <span>+3.1% vs mes anterior</span>
-            </div>
-          </div>
-          <p className="text-[10px] text-slate-400">Promedio facturado por noche ocupada</p>
-        </div>
-
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Ocupación Mensual</span>
-          <div className="my-2">
-            <span className="text-3xl font-black text-slate-900 font-data-mono">68.2%</span>
-            <div className="flex items-center gap-1 text-amber-600 text-xs font-bold mt-1">
-              <span className="material-symbols-outlined text-sm">trending_down</span>
-              <span>-1.4% vs mes anterior</span>
-            </div>
-          </div>
-          <p className="text-[10px] text-slate-400">Dentro de la meta establecida</p>
-        </div>
-
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Ingreso Total Mes</span>
-          <div className="my-2">
-            <span className="text-3xl font-black text-[#004ac6] font-data-mono">$48,290</span>
-            <div className="flex items-center gap-1 text-slate-600 text-xs font-semibold mt-1">
-              <span>Meta: $55,000 (87.8%)</span>
-            </div>
-          </div>
-          <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden mt-2">
-            <div className="bg-[#004ac6] h-full rounded-full" style={{ width: '87.8%' }} />
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-        <div className="lg:col-span-2 bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs flex flex-col justify-between">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 gap-2">
-            <div>
-              <h2 className="text-base font-bold text-slate-900">Evolución Anual: Ocupación vs Ingresos</h2>
-              <p className="text-xs text-slate-500">Comparativa mensual de porcentaje y miles de USD ($k)</p>
-            </div>
-            <div className="flex items-center gap-3 text-xs text-slate-600">
-              <span className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-[#004ac6]" />
-                Ocupación (%)
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500" />
-                Ingresos ($k)
-              </span>
-            </div>
-          </div>
-
-          <div className="pt-8 pb-4">
-            <div className="h-60 flex items-end justify-between gap-2 px-1">
-              {monthlyMetrics.map((item) => {
-                const isHovered = activeMonthHover === item.month;
-                return (
-                  <div
-                    key={item.month}
-                    className="flex-1 flex flex-col items-center h-full justify-end group cursor-pointer"
-                    onMouseEnter={() => setActiveMonthHover(item.month)}
-                    onMouseLeave={() => setActiveMonthHover(null)}
-                  >
-
-                    <div
-                      className={`transition-all duration-200 mb-2 ${
-                        isHovered ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none'
-                      }`}
-                    >
-                      <div className="bg-slate-900 text-white text-[10px] py-1 px-2 rounded-md shadow-lg text-center whitespace-nowrap">
-                        <p className="font-bold">{item.occ}% Ocup.</p>
-                        <p className="text-emerald-300 font-data-mono">${item.rev}k USD</p>
-                      </div>
-                    </div>
-
-                    <div className="w-full flex items-end justify-center gap-1 h-full pb-1">
-
-                      <div
-                        className="w-2.5 sm:w-3.5 bg-gradient-to-t from-[#004ac6] to-blue-500 rounded-t-md transition-all group-hover:brightness-110"
-                        style={{ height: `${item.occ}%` }}
-                      />
-
-                      <div
-                        className="w-2.5 sm:w-3.5 bg-gradient-to-t from-emerald-600 to-emerald-400 rounded-t-md transition-all group-hover:brightness-110"
-                        style={{ height: `${(item.rev / 70) * 100}%` }}
-                      />
-                    </div>
-
+            <div className="relative flex gap-1 pl-10 sm:gap-2">
+              {year.map((m) => (
+                <button
+                  key={m.month} onClick={() => setMonth(m.month)} aria-pressed={m.month === month}
+                  aria-label={`${monthName(m.month)}: ${percent(m.occupancy)} de ocupación`}
+                  className="group relative flex-1 text-center text-xs text-muted sm:text-[15px]"
+                >
+                  <span className="flex h-52 items-end justify-center border-b border-muted">
                     <span
-                      className={`text-[11px] font-semibold mt-2 ${
-                        isHovered ? 'text-[#004ac6]' : 'text-slate-600'
-                      }`}
-                    >
-                      {item.month}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <span>Temporada Alta pico: Julio (95% Ocupación / $64k)</span>
-            <span className="text-[#004ac6] font-semibold">Proyección Q4: +8.4%</span>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="pb-4 border-b border-slate-100">
-              <h2 className="text-base font-bold text-slate-900">Mix de Canales de Venta</h2>
-              <p className="text-xs text-slate-500">Distribución de reservas por origen</p>
-            </div>
-
-            <div className="flex items-center justify-center my-6 relative">
-              <svg width="150" height="150" viewBox="0 0 42 42" className="rotate-[-90deg]">
-                <circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#f1f5f9" strokeWidth="6" />
-
-                <circle
-                  cx="21"
-                  cy="21"
-                  r="15.91549430918954"
-                  fill="transparent"
-                  stroke="#004ac6"
-                  strokeWidth="6"
-                  strokeDasharray="40 60"
-                  strokeDashoffset="0"
-                />
-
-                <circle
-                  cx="21"
-                  cy="21"
-                  r="15.91549430918954"
-                  fill="transparent"
-                  stroke="#2563eb"
-                  strokeWidth="6"
-                  strokeDasharray="35 65"
-                  strokeDashoffset="-40"
-                />
-
-                <circle
-                  cx="21"
-                  cy="21"
-                  r="15.91549430918954"
-                  fill="transparent"
-                  stroke="#60a5fa"
-                  strokeWidth="6"
-                  strokeDasharray="15 85"
-                  strokeDashoffset="-75"
-                />
-
-                <circle
-                  cx="21"
-                  cy="21"
-                  r="15.91549430918954"
-                  fill="transparent"
-                  stroke="#93c5fd"
-                  strokeWidth="6"
-                  strokeDasharray="10 90"
-                  strokeDashoffset="-90"
-                />
-              </svg>
-              <div className="absolute flex flex-col items-center pointer-events-none">
-                <span className="text-[10px] uppercase font-bold text-slate-400">Canal #1</span>
-                <span className="text-sm font-black text-[#004ac6]">Web 40%</span>
-              </div>
-            </div>
-
-            <div className="space-y-2 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-slate-600 flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#004ac6]" />
-                  Web Directa
-                </span>
-                <span className="font-bold text-slate-900">40%</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-600 flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#2563eb]" />
-                  Booking.com (OTA)
-                </span>
-                <span className="font-bold text-slate-900">35%</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-600 flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#60a5fa]" />
-                  Corporativo / Agencias
-                </span>
-                <span className="font-bold text-slate-900">15%</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-600 flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#93c5fd]" />
-                  Walk-in / Directo
-                </span>
-                <span className="font-bold text-slate-900">10%</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="pt-4 border-t border-slate-100 text-[11px] text-slate-400 text-center">
-            Ahorro estimado en comisiones OTAs: <strong className="text-emerald-600">$4,850 USD</strong>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-
-        <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs">
-          <div className="pb-4 border-b border-slate-100">
-            <h3 className="text-base font-bold text-slate-900">Top Habitaciones por RevPAR</h3>
-            <p className="text-xs text-slate-500">Unidades de mayor rentabilidad neta acumulada</p>
-          </div>
-
-          <div className="divide-y divide-slate-100 mt-2">
-            {topRooms.map((room) => (
-              <div key={room.rank} className="py-3 flex items-center justify-between text-xs">
-                <div className="flex items-center gap-3">
-                  <span className="w-6 h-6 rounded-full bg-slate-100 text-slate-700 font-bold flex items-center justify-center text-xs">
-                    {room.rank}
+                      className={`w-full max-w-6 ${m.month === month ? 'bg-pine' : 'bg-jade group-hover:bg-emerald'}`}
+                      style={{ height: `${m.occupancy * 100}%` }}
+                    />
                   </span>
-                  <div>
-                    <p className="font-bold text-slate-900">{room.room}</p>
-                    <p className="text-[10px] text-slate-400">Ocupación: {room.occ}</p>
-                  </div>
-                </div>
+                  <span className={`mt-1.5 block ${m.month === month ? 'font-bold text-ink' : ''}`}>{monthShort(m.month)}</span>
+                  <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 bg-ink px-2 py-1 whitespace-nowrap text-white group-hover:block group-focus-visible:block">
+                    {percent(m.occupancy)}, {money(m.lodging)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <details className="mt-4">
+            <summary className="py-2 font-medium text-emerald">Ver en tabla</summary>
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead><tr>{['Mes', 'Ocupación', 'Alojamiento', 'ADR', 'RevPAR'].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
+                <tbody className="divide-y divide-line">
+                  {[...year].reverse().map((m) => (
+                    <tr key={m.month}>
+                      <td className="td">{monthName(m.month)}</td><td className="td">{percent(m.occupancy)}</td>
+                      <td className="td">{money(m.lodging)}</td><td className="td">{money(m.adr)}</td><td className="td">{money(m.revpar)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </section>
 
-                <div className="text-right">
-                  <p className="font-extrabold text-[#004ac6] font-data-mono">{room.revpar}</p>
-                  <p className="text-[10px] text-slate-400">{room.revenue} facturados</p>
-                </div>
-              </div>
+        <section className="panel p-5">
+          <h2 className="text-xl">De dónde llegan</h2>
+          <p className="mb-5 text-muted">{plural(arrivals.length, 'reserva', 'reservas')} con llegada en el mes</p>
+          <ul className="space-y-4">
+            {origins.map((o) => (
+              <li key={o.origin}>
+                <p className="mb-1 flex justify-between"><span>{o.origin}</span><span className="font-medium tabular-nums">{o.count}</span></p>
+                <div className="h-2.5"><div className="h-full bg-emerald" style={{ width: `${(o.count / origins[0].count) * 100}%` }} /></div>
+              </li>
             ))}
-          </div>
-        </div>
-
-        <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="pb-4 border-b border-slate-100 flex items-center justify-between">
-              <div>
-                <h3 className="text-base font-bold text-slate-900">Matriz de Ocupación Anual (Heatmap)</h3>
-                <p className="text-xs text-slate-500">Densidad de ocupación por semanas del año</p>
-              </div>
-              <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
-                52 Semanas
-              </span>
-            </div>
-
-            <div className="my-5 grid grid-cols-13 gap-1.5">
-              {Array.from({ length: 52 }).map((_, idx) => {
-
-                const intensity = (idx * 7 + 13) % 100;
-                let colorClass = 'bg-slate-100';
-                if (intensity > 85) colorClass = 'bg-[#004ac6]';
-                else if (intensity > 65) colorClass = 'bg-blue-400';
-                else if (intensity > 40) colorClass = 'bg-blue-200';
-                else colorClass = 'bg-blue-50';
-
-                return (
-                  <div
-                    key={idx}
-                    className={`h-4.5 rounded-xs ${colorClass} hover:ring-2 hover:ring-slate-900 transition-all cursor-pointer`}
-                    title={`Semana ${idx + 1}: ${intensity}% Ocupación`}
-                  />
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <span>Baja (&lt;50%)</span>
-            <div className="flex items-center gap-1">
-              <span className="w-3 h-3 rounded-xs bg-blue-50" />
-              <span className="w-3 h-3 rounded-xs bg-blue-200" />
-              <span className="w-3 h-3 rounded-xs bg-blue-400" />
-              <span className="w-3 h-3 rounded-xs bg-[#004ac6]" />
-            </div>
-            <span>Alta (&gt;90%)</span>
-          </div>
-        </div>
+          </ul>
+        </section>
       </div>
-    </div>
+    </>
   );
-};
+}
+
+const Stat = ({ label, value, note }: { label: string; value: string; note: string }) => (
+  <div>
+    <dt className="font-medium">{label}</dt>
+    <dd className="text-3xl font-medium text-pine tabular-nums sm:text-4xl">{value}</dd>
+    <dd className="text-[15px] text-muted">{note}</dd>
+  </div>
+);

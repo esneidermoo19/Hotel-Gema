@@ -1,450 +1,170 @@
-import React, { useState, useEffect } from 'react';
-import {
-  ScreenId,
-  Room,
-  Reservation,
-  TaskItem,
-  Guest,
-  Invoice,
-  UserProfile,
-  UserRole,
-  Employee,
-  AuditLogEntry,
-  PromoCode,
-} from './types';
-import { supabase } from './lib/supabase';
-import {
-  INITIAL_ROOMS,
-  INITIAL_RESERVATIONS,
-  INITIAL_TASKS,
-  INITIAL_GUESTS,
-  POS_PRODUCTS,
-  INITIAL_INVOICES,
-  ADMIN_PROFILE,
-  RECEPTIONIST_PROFILE,
-  INITIAL_EMPLOYEES,
-  INITIAL_AUDIT_LOGS,
-  INITIAL_PROMOS,
-} from './data/mockData';
-
-import { Sidebar } from './components/Sidebar';
-import { Header } from './components/Header';
-import { LoginScreen } from './screens/LoginScreen';
-import { DashboardScreen } from './screens/DashboardScreen';
-import { RoomRackScreen } from './screens/RoomRackScreen';
-import { ReservasScreen } from './screens/ReservasScreen';
-import { NuevaReservaWizard } from './screens/NuevaReservaWizard';
+import type { Session } from '@supabase/supabase-js';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ReservationModal } from './components/ReservationModal';
+import { Shell } from './components/Shell';
+import { ErrorNote, Gem } from './components/ui';
+import { api, ApiError, messageOf } from './lib/api';
+import { HotelProvider } from './lib/context';
+import { go, useRoute } from './lib/route';
+import { isConfigured, supabase } from './lib/supabase';
+import { AjustesScreen } from './screens/AjustesScreen';
+import { CajaScreen } from './screens/CajaScreen';
+import { CalendarioScreen } from './screens/CalendarioScreen';
+import { ConsumosScreen } from './screens/ConsumosScreen';
 import { HabitacionesScreen } from './screens/HabitacionesScreen';
+import { HoyScreen } from './screens/HoyScreen';
 import { HuespedesScreen } from './screens/HuespedesScreen';
-import { PosScreen } from './screens/PosScreen';
-import { FacturacionScreen } from './screens/FacturacionScreen';
+import { LoginScreen } from './screens/LoginScreen';
+import { NuevaReservaScreen } from './screens/NuevaReservaScreen';
 import { ReportesScreen } from './screens/ReportesScreen';
-import { AdminConsoleScreen } from './screens/AdminConsoleScreen';
+import { ReservasScreen } from './screens/ReservasScreen';
+import type { HotelData, Me } from './types';
 
 export default function App() {
-  const [currentScreen, setCurrentScreen] = useState<ScreenId>('dashboard');
-  const [currentUser, setCurrentUser] = useState<UserProfile>(RECEPTIONIST_PROFILE);
-  const [rooms, setRooms] = useState<Room[]>(INITIAL_ROOMS);
-  const [reservations, setReservations] = useState<Reservation[]>(INITIAL_RESERVATIONS);
-  const [tasks, setTasks] = useState<TaskItem[]>(INITIAL_TASKS);
-  const [guests] = useState<Guest[]>(INITIAL_GUESTS);
-  const [invoices, setInvoices] = useState<Invoice[]>(INITIAL_INVOICES);
-  const [employees, setEmployees] = useState<Employee[]>(INITIAL_EMPLOYEES);
-  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>(INITIAL_AUDIT_LOGS);
-  const [promos, setPromos] = useState<PromoCode[]>(INITIAL_PROMOS);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  const [authNotice, setAuthNotice] = useState<string | null>(null);
-  const [isElevatingPrivileges, setIsElevatingPrivileges] = useState<boolean>(false);
-  const [targetDestinationAfterLogin, setTargetDestinationAfterLogin] = useState<ScreenId | null>(null);
-  const [loginInitialRole, setLoginInitialRole] = useState<UserRole>('admin');
-
-  const [isCheckingSession, setIsCheckingSession] = useState(true);
+  // undefined: todavía no se sabe si hay sesión guardada.
+  const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    const ADMIN_EMAIL = import.meta.env.VITE_ADMIN_EMAIL as string;
-
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!session) {
-
-        setCurrentScreen('login');
-      } else {
-
-        const role: UserRole = session.user.email === ADMIN_EMAIL ? 'admin' : 'receptionist';
-        setCurrentUser(role === 'admin' ? ADMIN_PROFILE : RECEPTIONIST_PROFILE);
-        setCurrentScreen('dashboard');
-      }
-      setIsCheckingSession(false);
-    });
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!session) {
-        setCurrentScreen('login');
-        setIsElevatingPrivileges(false);
-        setAuthNotice(null);
-      } else {
-        const role: UserRole = session.user.email === ADMIN_EMAIL ? 'admin' : 'receptionist';
-        setCurrentUser(role === 'admin' ? ADMIN_PROFILE : RECEPTIONIST_PROFILE);
-      }
-    });
-
-    return () => subscription.unsubscribe();
+    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
+    return () => data.subscription.unsubscribe();
   }, []);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => {
-      setToastMessage(null);
-    }, 4000);
-  };
+  const leave = useCallback(async (message: string | null) => {
+    setNotice(message);
+    // Se cierra en el servidor y, pase lo que pase, también en este equipo.
+    await api('POST', '/auth/logout').catch(() => {});
+    await supabase.auth.signOut({ scope: 'local' });
+  }, []);
 
-  const handleRequestAdminAccess = (destination: ScreenId = 'dashboard') => {
-    setAuthNotice(
-      'Has solicitado activar el Modo Administrador desde la sesión de Recepción. Por seguridad, ingresa el usuario y contraseña del Administrador.'
-    );
-    setIsElevatingPrivileges(true);
-    setLoginInitialRole('admin');
-    setTargetDestinationAfterLogin(destination);
-    setCurrentScreen('login');
-    showToast('Ingresa usuario y contraseña de Administrador para continuar.');
-  };
-
-  const handleToggleRole = () => {
-    if (currentUser.role === 'admin') {
-
-      setCurrentUser(RECEPTIONIST_PROFILE);
-      showToast('Cambiado a Modo Recepcionista (Sofía Ramírez • Turno Mañana)');
-    } else {
-
-      handleRequestAdminAccess('dashboard');
-    }
-  };
-
-  const handleCancelElevation = () => {
-    setIsElevatingPrivileges(false);
-    setAuthNotice(null);
-    setTargetDestinationAfterLogin(null);
-    setCurrentScreen('dashboard');
-    showToast('Elevación cancelada. Continuando en Modo Recepción.');
-  };
-
-  const handleLoginSuccess = (role: UserRole, destination?: ScreenId) => {
-    const isNewAdmin = role === 'admin';
-    setCurrentUser(isNewAdmin ? ADMIN_PROFILE : RECEPTIONIST_PROFILE);
-    const nextScreen = destination || targetDestinationAfterLogin || 'dashboard';
-    setCurrentScreen(nextScreen);
-    setIsElevatingPrivileges(false);
-    setAuthNotice(null);
-    setTargetDestinationAfterLogin(null);
-
-    showToast(
-      isNewAdmin
-        ? '¡Bienvenido Ing. Roberto Mendoza! Modo Administrador activado con privilegios totales.'
-        : '¡Bienvenida Sofía Ramírez! Turno de Recepción iniciado.'
-    );
-  };
-
-  const handleLogout = async () => {
-    await supabase.auth.signOut();
-    setIsElevatingPrivileges(false);
-    setAuthNotice(null);
-    setTargetDestinationAfterLogin(null);
-    setLoginInitialRole('receptionist');
-    setCurrentScreen('login');
-  };
-
-  const handleProtectedNavigate = (screen: ScreenId) => {
-    if (screen === 'panel-admin' && currentUser.role !== 'admin') {
-      handleRequestAdminAccess('panel-admin');
-    } else {
-      setCurrentScreen(screen);
-    }
-  };
-
-  const handleToggleTask = (id: string) => {
-    setTasks((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, completed: !t.completed } : t))
-    );
-  };
-
-  const handleAddTask = (title: string, subtitle: string, priority?: 'Alta' | 'Media' | 'Baja') => {
-    const newTask: TaskItem = {
-      id: `task-${Date.now()}`,
-      title,
-      subtitle,
-      completed: false,
-      priority,
-    };
-    setTasks((prev) => [newTask, ...prev]);
-    showToast(`Tarea agregada: "${title}"`);
-  };
-
-  const handleCompleteReservation = (newRes: Reservation) => {
-    setReservations((prev) => [newRes, ...prev]);
-    setCurrentScreen('reservas');
-    showToast(`¡Reserva ${newRes.code} confirmada para ${newRes.guestName}!`);
-  };
-
-  const handleUpdateReservationStatus = (id: string, newStatus: Reservation['status']) => {
-    setReservations((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, status: newStatus } : r))
-    );
-    showToast(`Estado de reserva actualizado a "${newStatus}"`);
-  };
-
-  const handleApplyCourtesyDiscount = (id: string, discountPercent: number) => {
-    setReservations((prev) =>
-      prev.map((r) => {
-        if (r.id === id) {
-          const newTotal = r.total * (1 - discountPercent / 100);
-          return { ...r, total: newTotal };
-        }
-        return r;
-      })
-    );
-    handleAddAuditLog({
-      timestamp: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
-      user: currentUser.name,
-      action: `Descuento Gerencial ${discountPercent}%`,
-      category: 'Reservas',
-      details: `Descuento de cortesía aplicado por Administración a reserva ${id}`,
-      severity: 'alerta',
-    });
-    showToast(`Descuento de cortesía (${discountPercent}%) aplicado por Gerencia`);
-  };
-
-  const handleUpdateRoomStatus = (roomId: string, status: Room['status']) => {
-    setRooms((prev) =>
-      prev.map((r) => (r.id === roomId ? { ...r, status } : r))
-    );
-    showToast(`Habitación ${roomId} marcada como "${status.toUpperCase()}"`);
-  };
-
-  const handleAddInvoice = (inv: Invoice) => {
-    setInvoices((prev) => [inv, ...prev]);
-    showToast(`Comprobante ${inv.folio} generado por $${inv.total.toFixed(2)}`);
-  };
-
-  const handleVoidInvoice = (id: string, reason: string) => {
-    setInvoices((prev) =>
-      prev.map((inv) => (inv.id === id ? { ...inv, status: 'Anulada' as const } : inv))
-    );
-    handleAddAuditLog({
-      timestamp: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
-      user: currentUser.name,
-      action: 'Anulación Fiscal de Folio',
-      category: 'Facturación',
-      details: `Folio anulado bajo supervisión de Gerencia. Motivo: ${reason}`,
-      severity: 'critica',
-    });
-    showToast('Comprobante anulado formalmente bajo supervisión fiscal.');
-  };
-
-  const handleUpdateRoomRate = (roomId: string, newRate: number) => {
-    setRooms((prev) =>
-      prev.map((r) => (r.id === roomId ? { ...r, rate: newRate } : r))
-    );
-    handleAddAuditLog({
-      timestamp: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
-      user: currentUser.name,
-      action: `Ajuste de Tarifa Hab ${roomId}`,
-      category: 'Tarifas',
-      details: `Tarifa ajustada a $${newRate.toFixed(2)} por Yield Management`,
-      severity: 'alerta',
-    });
-    showToast(`Tarifa de habitación ${roomId} actualizada a $${newRate}`);
-  };
-
-  const handleTriggerNightAudit = () => {
-    handleAddAuditLog({
-      timestamp: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
-      user: currentUser.name,
-      action: 'Cierre de Día y Auditoría Nocturna Ejecutada',
-      category: 'Facturación',
-      details: 'Día fiscal cerrado, cargos automáticos aplicados y balance consolidado.',
-      severity: 'critica',
-    });
-    showToast('¡Auditoría Nocturna completada exitosamente!');
-  };
-
-  const handleAddAuditLog = (log: Omit<AuditLogEntry, 'id'>) => {
-    const newEntry: AuditLogEntry = {
-      id: `audit-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-      ...log,
-    };
-    setAuditLogs((prev) => [newEntry, ...prev]);
-  };
-
-  if (isCheckingSession) {
+  if (!isConfigured) {
     return (
-      <div className="min-h-screen w-full bg-[#f7f9fb] flex flex-col items-center justify-center gap-4">
-        <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#004ac6] to-[#2563eb] flex items-center justify-center text-white shadow-lg shadow-blue-600/30">
-          <span className="material-symbols-outlined text-3xl">spa</span>
+      <Centered>
+        <ErrorNote>
+          Falta configurar Supabase. Define VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY y vuelve a compilar la app.
+        </ErrorNote>
+      </Centered>
+    );
+  }
+  if (session === undefined) return <Loading />;
+  if (!session) return <LoginScreen notice={notice} />;
+  return <Hotel key={session.user.id} onLeave={leave} />;
+}
+
+function Hotel({ onLeave }: { onLeave: (message: string | null) => Promise<void> }) {
+  const [state, setState] = useState<{ me: Me; data: HotelData } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const { path, params } = useRoute();
+  const latest = useRef(0);
+
+  const load = useCallback(async () => {
+    const request = ++latest.current;
+    try {
+      const [me, data] = await Promise.all([api<Me>('GET', '/auth/me'), api<HotelData>('GET', '/hotel')]);
+      // Si ya salió otra petición más nueva, esta respuesta está vieja.
+      if (request !== latest.current) return;
+      setState({ me, data });
+      setError(null);
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
+        await onLeave(e.message);
+      } else if (request === latest.current) {
+        setError(messageOf(e));
+      }
+    }
+  }, [onLeave]);
+
+  useEffect(() => {
+    void load();
+    // Mantiene al día la pantalla cuando otra persona trabaja a la vez.
+    const refresh = () => document.visibilityState === 'visible' && void load();
+    const timer = setInterval(refresh, 60_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [load]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 4000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  // Con llaves: scrollTo devuelve una promesa en Chrome reciente y React la tomaría por limpieza.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [path]);
+
+  if (!state) {
+    if (!error) return <Loading />;
+    return (
+      <Centered>
+        <ErrorNote>{error}</ErrorNote>
+        <div className="mt-4 flex gap-2">
+          <button className="btn btn-primary" onClick={() => { setError(null); void load(); }}>Reintentar</button>
+          <button className="btn btn-plain" onClick={() => void onLeave(null)}>Cerrar sesión</button>
         </div>
-        <div className="flex flex-col items-center gap-2">
-          <h1 className="text-xl font-black text-[#191c1e] tracking-tight">
-            HOTEL <span className="text-[#004ac6] font-light">GEMA</span>
-          </h1>
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            <svg className="animate-spin h-4 w-4 text-[#004ac6]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-            </svg>
-            <span>Verificando sesión...</span>
-          </div>
-        </div>
-      </div>
+      </Centered>
     );
   }
 
-  if (currentScreen === 'login') {
-    return (
-      <div className="relative">
-
-        {isElevatingPrivileges && (
-          <div className="absolute top-4 right-4 z-50">
-            <button
-              onClick={handleCancelElevation}
-              className="px-3 py-1.5 bg-white/90 backdrop-blur-xs hover:bg-white text-[#004ac6] border border-blue-200 rounded-xl text-xs font-bold shadow-md transition flex items-center gap-1.5 cursor-pointer"
-            >
-              <span className="material-symbols-outlined text-sm">arrow_back</span>
-              <span>Volver a Recepción</span>
-            </button>
-          </div>
-        )}
-        <LoginScreen
-          initialRole={loginInitialRole}
-          authNotice={authNotice}
-          isElevating={isElevatingPrivileges}
-          targetDestination={targetDestinationAfterLogin}
-          onCancelElevation={handleCancelElevation}
-          onLoginSuccess={handleLoginSuccess}
-        />
-      </div>
-    );
-  }
+  const isAdmin = state.me.role === 'admin';
+  const screen = {
+    hoy: <HoyScreen />,
+    calendario: <CalendarioScreen />,
+    reservas: <ReservasScreen />,
+    'nueva-reserva': (
+      <NuevaReservaScreen
+        key={params.toString()} roomId={params.get('habitacion')} checkIn={params.get('llegada')} guestId={params.get('huesped')}
+      />
+    ),
+    habitaciones: <HabitacionesScreen />,
+    huespedes: <HuespedesScreen />,
+    consumos: <ConsumosScreen />,
+    caja: <CajaScreen />,
+    reportes: <ReportesScreen />,
+    ajustes: isAdmin ? <AjustesScreen /> : null,
+  }[path] ?? <HoyScreen />;
 
   return (
-    <div className="min-h-screen bg-[#f7f9fb] flex flex-row antialiased text-[#191c1e]">
-
-      <Sidebar
-        currentScreen={currentScreen}
-        onNavigate={handleProtectedNavigate}
-        onLogout={handleLogout}
-        reservationCount={reservations.length}
-        currentUser={currentUser}
-        onToggleRole={handleToggleRole}
-        onRequestAdminAccess={handleRequestAdminAccess}
-      />
-
-      <div className="flex-1 flex flex-col min-w-0 min-h-screen">
-        <Header
-          currentScreen={currentScreen}
-          onNavigate={handleProtectedNavigate}
-          onOpenNewBooking={() => setCurrentScreen('nueva-reserva')}
-          currentUser={currentUser}
-          onToggleRole={handleToggleRole}
-          onRequestAdminAccess={handleRequestAdminAccess}
-        />
-
-        {toastMessage && (
-          <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2 text-xs font-semibold animate-in fade-in slide-in-from-bottom-2 border border-slate-700">
-            <span className="material-symbols-outlined text-emerald-400 text-lg">check_circle</span>
-            <span>{toastMessage}</span>
-          </div>
+    <HotelProvider
+      value={{
+        ...state,
+        isAdmin,
+        reload: load,
+        notify: (text) => setToast({ id: Date.now(), text }),
+        openReservation: setOpenId,
+        newReservation: (preset = {}) =>
+          go('nueva-reserva', { habitacion: preset.roomId, llegada: preset.checkIn, huesped: preset.guestId }),
+      }}
+    >
+      <Shell path={path} onLogout={() => void onLeave(null)}>
+        {error && <div className="mb-5"><ErrorNote>{error} Los datos en pantalla pueden estar desactualizados.</ErrorNote></div>}
+        {screen}
+      </Shell>
+      {openId && <ReservationModal key={openId} id={openId} onClose={() => setOpenId(null)} />}
+      <div role="status" className="pointer-events-none fixed inset-x-4 bottom-24 z-50 flex justify-center lg:bottom-8">
+        {toast && (
+          <p key={toast.id} className="sheet cut bg-pine-deep px-5 py-3 font-medium text-white">{toast.text}</p>
         )}
-
-        <main className="flex-1 overflow-y-auto pb-12">
-          {currentScreen === 'dashboard' && (
-            <DashboardScreen
-              tasks={tasks}
-              onToggleTask={handleToggleTask}
-              onAddTask={handleAddTask}
-              onNavigate={setCurrentScreen}
-            />
-          )}
-
-          {currentScreen === 'room-rack' && (
-            <RoomRackScreen
-              rooms={rooms}
-              onNavigate={setCurrentScreen}
-              onOpenNewBooking={() => setCurrentScreen('nueva-reserva')}
-            />
-          )}
-
-          {currentScreen === 'reservas' && (
-            <ReservasScreen
-              reservations={reservations}
-              currentUser={currentUser}
-              onOpenNewBooking={() => setCurrentScreen('nueva-reserva')}
-              onNavigate={setCurrentScreen}
-              onUpdateStatus={handleUpdateReservationStatus}
-              onApplyCourtesyDiscount={handleApplyCourtesyDiscount}
-            />
-          )}
-
-          {currentScreen === 'nueva-reserva' && (
-            <NuevaReservaWizard
-              rooms={rooms}
-              onComplete={handleCompleteReservation}
-              onCancel={() => setCurrentScreen('reservas')}
-              onNavigate={setCurrentScreen}
-            />
-          )}
-
-          {currentScreen === 'habitaciones' && (
-            <HabitacionesScreen
-              rooms={rooms}
-              onUpdateRoomStatus={handleUpdateRoomStatus}
-              onNavigate={setCurrentScreen}
-            />
-          )}
-
-          {currentScreen === 'huespedes' && (
-            <HuespedesScreen
-              guests={guests}
-              onOpenNewBooking={() => setCurrentScreen('nueva-reserva')}
-              onNavigate={setCurrentScreen}
-            />
-          )}
-
-          {currentScreen === 'pos' && (
-            <PosScreen
-              products={POS_PRODUCTS}
-              onAddInvoice={handleAddInvoice}
-              onNavigate={setCurrentScreen}
-            />
-          )}
-
-          {currentScreen === 'facturacion' && (
-            <FacturacionScreen
-              invoices={invoices}
-              currentUser={currentUser}
-              onNavigate={setCurrentScreen}
-              onVoidInvoice={handleVoidInvoice}
-            />
-          )}
-
-          {currentScreen === 'reportes' && (
-            <ReportesScreen
-              onNavigate={setCurrentScreen}
-            />
-          )}
-
-          {currentScreen === 'panel-admin' && (
-            <AdminConsoleScreen
-              rooms={rooms}
-              employees={employees}
-              auditLogs={auditLogs}
-              promos={promos}
-              onUpdateRoomRate={handleUpdateRoomRate}
-              onTriggerNightAudit={handleTriggerNightAudit}
-              onAddAuditLog={handleAddAuditLog}
-              onNavigate={setCurrentScreen}
-            />
-          )}
-        </main>
       </div>
-    </div>
+    </HotelProvider>
   );
 }
+
+const Centered = ({ children }: { children: React.ReactNode }) => (
+  <div className="grid min-h-dvh place-items-center p-6"><div className="max-w-md">{children}</div></div>
+);
+
+const Loading = () => (
+  <div role="status" className="grid min-h-dvh place-items-center bg-pine text-white">
+    <div className="text-center">
+      <Gem className="mx-auto h-20 animate-pulse" />
+      <p className="mt-4 font-brand text-2xl">Abriendo Hotel Gema…</p>
+    </div>
+  </div>
+);

@@ -2,10 +2,13 @@
 providers = ['node']
 
 [phases.setup]
-nixPkgs = ['nodejs_20']
+nixPkgs = ['nodejs_22']
+
+[phases.install]
+cmds = ['npm ci --include=dev']
 
 [phases.build]
-cmds = ['npm install', 'npm run build']
+cmds = ['npm run build']
 
 [start]
-cmd = 'npx tsx server/index.ts'
+cmd = 'npm start'

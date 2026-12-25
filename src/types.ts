@@ -1,56 +1,13 @@
-export type ScreenId =
-  | 'login'
-  | 'dashboard'
-  | 'room-rack'
-  | 'reservas'
-  | 'nueva-reserva'
-  | 'habitaciones'
-  | 'huespedes'
-  | 'pos'
-  | 'facturacion'
-  | 'reportes'
-  | 'panel-admin';
+export type Role = 'admin' | 'receptionist';
+export type Method = 'efectivo' | 'tarjeta' | 'transferencia';
+export type RoomStatus = 'limpia' | 'sucia' | 'mantenimiento';
+export type ReservationStatus = 'pendiente' | 'confirmada' | 'en_casa' | 'finalizada' | 'cancelada';
+export type GuestTag = 'regular' | 'vip' | 'atencion';
 
-export type UserRole = 'admin' | 'receptionist';
-
-export interface UserProfile {
+export interface Me {
   id: string;
   name: string;
-  role: UserRole;
-  roleTitle: string;
-  shift: string;
-  avatar: string;
-  accessLevel: 'Super Admin / Acceso Total' | 'Recepción Operativa';
-}
-
-export interface Employee {
-  id: string;
-  name: string;
-  role: 'Recepcionista' | 'Housekeeping' | 'Mantenimiento' | 'Auditor Nocturno' | 'Gerente Alimentos';
-  shift: 'Mañana (06:00 - 14:00)' | 'Tarde (14:00 - 22:00)' | 'Noche (22:00 - 06:00)';
-  status: 'Activo' | 'Descanso' | 'Vacaciones';
-  avatar: string;
-  phone: string;
-  pin: string;
-}
-
-export interface AuditLogEntry {
-  id: string;
-  timestamp: string;
-  user: string;
-  action: string;
-  category: 'Seguridad' | 'Tarifas' | 'Facturación' | 'Habitaciones' | 'Reservas';
-  details: string;
-  severity: 'normal' | 'alerta' | 'critica';
-}
-
-export interface PromoCode {
-  id: string;
-  code: string;
-  discountPercent: number;
-  validUntil: string;
-  usageCount: number;
-  active: boolean;
+  role: Role;
 }
 
 export interface Room {
@@ -58,74 +15,129 @@ export interface Room {
   number: string;
   type: string;
   floor: number;
-  status: 'limpia' | 'sucia' | 'mantenimiento';
+  capacity: number;
   rate: number;
-  capacity: string;
-  image?: string;
-  description?: string;
-}
-
-export interface Reservation {
-  id: string;
-  code: string;
-  guestName: string;
-  guestInitials: string;
-  adults: number;
-  children: number;
-  roomNumber: string;
-  roomType: string;
-  checkIn: string;
-  checkOut: string;
-  status: 'In-House' | 'Confirmada' | 'Pendiente' | 'Cancelada';
-  origin: 'Web Directa' | 'Booking.com' | 'Expedia' | 'Walk-in' | 'Directo';
-  total: number;
-}
-
-export interface TaskItem {
-  id: string;
-  title: string;
-  subtitle: string;
-  completed: boolean;
-  priority?: 'Alta' | 'Media' | 'Baja';
+  status: RoomStatus;
+  notes: string;
+  active: boolean;
 }
 
 export interface Guest {
   id: string;
   name: string;
-  country: string;
-  stays: number;
-  lastVisit: string;
-  status: 'VIP' | 'Regular' | 'Atención' | 'Familia' | 'Retorno' | 'Lista Negra';
-  photo?: string;
-  initials?: string;
+  document_id: string | null;
   email: string;
   phone: string;
-  documentId: string;
-  notes?: string;
+  country: string;
+  tag: GuestTag;
+  notes: string;
 }
 
-export interface PosProduct {
+/** Las fechas de estancia son días sueltos en formato AAAA-MM-DD. */
+export interface Reservation {
+  id: string;
+  code: string;
+  guest_id: string;
+  guest_name: string;
+  room_id: string;
+  room_number: string;
+  room_type: string;
+  check_in: string;
+  check_out: string;
+  adults: number;
+  children: number;
+  status: ReservationStatus;
+  origin: string;
+  notes: string;
+  rate: number;
+  discount_pct: number;
+  tax_rate: number;
+  total: number;
+  charged: number;
+  paid: number;
+  balance: number;
+}
+
+export interface Product {
   id: string;
   name: string;
+  category: string;
   price: number;
-  category: 'Restaurante' | 'Minibar' | 'Spa & Relax' | 'In-Room Dining';
-  image?: string;
-  icon?: string;
+  active: boolean;
 }
 
-export interface CartItem {
-  product: PosProduct;
-  quantity: number;
+export interface Charge {
+  id: string;
+  reservation_id: string | null;
+  items: { name: string; price: number; quantity: number }[];
+  subtotal: number;
+  total: number;
+  notes: string;
+  voided: boolean;
+  created_by: string;
+  created_at: string;
 }
 
-export interface Invoice {
+export interface Payment {
   id: string;
   folio: string;
-  time: string;
-  client: string;
-  room?: string;
-  method: 'Tarjeta' | 'Efectivo' | '-';
-  total: number;
-  status: 'Emitida' | 'Anulada';
-  category: 'Alojamiento' | 'Alimentos y Bebidas' | 'Otros Servicios';
+  reservation_id: string | null;
+  charge_id: string | null;
+  closure_id: string | null;
+  concept: string;
+  method: Method;
+  amount: number;
+  void_reason: string | null;
+  created_by: string;
+  created_at: string;
+}
+
+export interface Closure {
+  id: string;
+  closed_at: string;
+  closed_by: string;
+  opening_cash: number;
+  cash_sales: number;
+  counted_cash: number;
+  next_opening_cash: number;
+  difference: number;
+  notes: string;
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  detail: string;
+  urgent: boolean;
+  done_at: string | null;
+}
+
+export interface HotelData {
+  today: string;
+  taxRate: number;
+  timeZone: string;
+  rooms: Room[];
+  reservations: Reservation[];
+  guests: Guest[];
+  products: Product[];
+  charges: Charge[];
+  payments: Payment[];
+  closures: Closure[];
+  tasks: Task[];
+}
+
+export interface StaffUser {
+  id: string;
+  email: string;
+  name: string;
+  role: Role | null;
+  last_sign_in_at: string | null;
+}
+
+export interface Activity {
+  id: number;
+  created_at: string;
+  actor: string;
+  action: string;
+  detail: string;
 }
