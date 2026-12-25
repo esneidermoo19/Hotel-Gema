@@ -1,31 +1,60 @@
-# Hotel Gema
+# ◆ Hotel Gema
 
-Gestión de reservas, habitaciones, consumos y caja del hotel. Un servidor Express sirve la API y el frontend (React + Vite); los datos y las cuentas viven en Supabase.
+Aplicación para llevar el día a día del hotel: reservas, habitaciones, huéspedes, consumos y caja. Funciona en el móvil y en el ordenador.
 
-## Puesta en marcha
+![Pantalla Hoy con las habitaciones por piso, las llegadas, las salidas y las tareas](docs/img/hoy.png)
 
-1. **Tablas.** En Supabase abre *SQL Editor*, pega el contenido de `supabase/migrations/20261224000000_hotel_gema.sql` y ejecútalo una sola vez. Crea las tablas y carga las 12 habitaciones y 6 productos iniciales. Para ver la app con movimiento en un proyecto de pruebas, ejecuta después `supabase/demo.sql`.
-2. **Variables.** Copia `.env.example` a `.env` y complétalo.
-3. **Cuentas.** Crea en Supabase Auth el usuario de `VITE_ADMIN_EMAIL`. Los demás se crean desde la app, en Ajustes → Usuarios.
-4. `npm install` y `npm run dev`. Abre http://localhost:3000.
+Los datos de la imagen son ficticios.
 
-## Despliegue en Coolify
+## Documentación
 
-Un solo servicio con el `Dockerfile` (o Nixpacks), puerto 4000. Define todas las variables de `.env.example`; las dos primeras (`VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`) deben estar también disponibles al compilar.
+| Documento | Para quién |
+|---|---|
+| [Guía de uso](docs/guia-de-uso.md) | Recepción y administración: cómo reservar, registrar entradas y salidas, cobrar y cerrar el turno |
+| [Despliegue](docs/despliegue.md) | Quien publica la app: Supabase, Coolify, variables y solución de problemas |
+| [Arquitectura](docs/arquitectura.md) | Quien toca el código: estructura, base de datos, reglas y seguridad |
+| [API](docs/api.md) | Quien toca el código: rutas, permisos y errores |
+
+## Qué hace
+
+- **Hoy:** estado de cada habitación por piso, llegadas, salidas y tareas del turno.
+- **Calendario y reservas:** 14 días a la vista. La base de datos impide reservar dos veces la misma habitación en noches que se cruzan.
+- **Habitaciones:** lista, ocupada, por limpiar o en mantenimiento.
+- **Huéspedes:** ficha con contacto, preferencias e historial de reservas.
+- **Consumos:** se cargan a la habitación o se cobran en el momento.
+- **Caja:** pagos del turno, efectivo esperado y cierre con la diferencia.
+- **Reportes:** ocupación, ingresos, tarifa media (ADR) y RevPAR por mes.
+- **Ajustes:** usuarios, habitaciones, tarifas, productos y registro de actividad. Solo para administración.
+
+## Puesta en marcha local
+
+Necesitas Node.js 22 o posterior y un proyecto de [Supabase](https://supabase.com) para pruebas.
+
+1. Instala las dependencias:
+
+   ```bash
+   npm install
+   ```
+
+2. En Supabase, abre *SQL Editor*, pega [`supabase/migrations/20261224000000_hotel_gema.sql`](supabase/migrations/20261224000000_hotel_gema.sql) y ejecútalo una sola vez. Si quieres datos ficticios para probar, ejecuta después [`supabase/demo.sql`](supabase/demo.sql).
+3. Copia `.env.example` a `.env` y complétalo. Cada variable está explicada en [Despliegue](docs/despliegue.md#variables-de-entorno).
+4. Crea en Supabase Auth el usuario con el correo que pusiste en `VITE_ADMIN_EMAIL`.
+5. Arranca la app y abre http://localhost:3000:
+
+   ```bash
+   npm run dev
+   ```
 
 ## Comandos
 
 | Comando | Qué hace |
 |---|---|
-| `npm run dev` | Frontend y API con recarga automática |
-| `npm run build` y `npm start` | Compila y sirve todo en un puerto |
+| `npm run dev` | Frontend en el puerto 3000 y API en el 4000, con recarga automática |
+| `npm run build` | Compila el frontend en `dist/` |
+| `npm start` | Sirve la API y el frontend compilado en el puerto 4000 |
 | `npm run lint` | Revisa los tipos |
-| `npm test` | Pruebas de fechas, precios, disponibilidad y roles |
+| `npm test` | Pruebas de fechas, precios, disponibilidad, reportes, roles y exportación |
 
-## Cómo está organizado
+## Tecnología
 
-- `supabase/migrations`: tablas y operaciones que no pueden quedar a medias (reservar, entrada, salida, cobrar, cerrar turno). La base de datos impide reservar dos veces la misma habitación.
-- `server/routes`: `auth` (sesión), `hotel` (operación diaria), `admin` (solo administración).
-- `src/screens`: una pantalla por archivo. `src/components/ui.tsx` reúne las piezas comunes y `src/index.css` los colores.
-
-El navegador nunca lee las tablas directamente: solo el servidor tiene permiso.
+React 19, Vite 6 y Tailwind CSS 4 en el navegador. Express 4 y TypeScript en el servidor. Supabase para la base de datos (Postgres) y las cuentas.
