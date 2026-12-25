@@ -1,5 +1,7 @@
 # ◆ Arquitectura
 
+[English](architecture.md) | **Español**
+
 ```text
 Navegador (React) ──► Express ──► Supabase
    sesión y token      /api         Auth y Postgres

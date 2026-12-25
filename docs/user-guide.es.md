@@ -1,5 +1,7 @@
 # ◆ Guía de uso
 
+[English](user-guide.md) | **Español**
+
 Para el personal de recepción y administración.
 
 ## Quién puede hacer qué
